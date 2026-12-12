@@ -1,0 +1,360 @@
+/* 功能域层（feature）：编辑器外围 / 非 doc 只读渲染 / 第三方容器壳 等
+ * 与 kit（通用组件）分开：这里的规则服务具体功能域，读代码时能一眼看出归属。
+ * 层序见 src/styles/index.css（feature 高于 legacy/shell，所以能直接压过旧规则）。 */
+
+/* 正文（编辑器）字体：与"界面字体"分开成两个令牌 ⇒ 可只换正文字体。
+ * 旧规则在 legacy 层的 styles/editor.css，这里同选择器、更高层，天然胜出。
+ * （内核不暴露字体变量，但这一处一直是我们的规则 ⇒ 属外围，不算改内核。） */
+.lake-editor-mount .ne-viewer-body,
+.lake-editor-mount .ne-engine {
+  font-family: var(--lake-font-family-reading);
+}
+
+/* （等宽映射已于 261125 审计 T-03 单源收进 fonts/font-overrides.css，此处勿再回填重复声明。） */
+
+/* ── 设置面板版式（P5-d）─────────────────────────────────────────────
+ * 桌面原语为 src/components/ui/settingsPrimitives.tsx；手机/Pad 使用自己的 mb-set-* 与 kit.css。
+ * 本层只约束 .settings-panel，编辑器及其工具不继承管理表单档。
+ * 261105：行内距12、控件32、组间24；文字层级与输入右缘由本层统一，规格见 DESIGN.md。
+ *
+ * ⚠️ 共享层 !important 的两端约束（260923 W2/W4 收尾）：
+ *   ① 【.config-items .ln-label__text】原在 b3/siyuan/business/_config.scss 的 font-size !important——
+ *      已随 W2 整体删除 src/b3/** 一并消失，不再是阻塞项。
+ *      （原 ②【.seg__item】4 处 !important 说明已随 .seg 死实现删除，261125 审计 S-05。） */
+/* 261105：设置与管理型弹窗的操作区使用32/27表单档；属性内的附件/历史编辑预览不继承。 */
+.settings-panel,
+.confirm-dialog,
+.rename-dialog,
+.name-prompt-dialog,
+.s3-transfer-dialog,
+.s3-config-dialog,
+.note-info-actions,
+.note-info-section-title > .note-info-btn,
+.sync-status-actions {
+  --lake-ctl-h: var(--lake-ctl-h-settings);
+  --lake-ctl-h-sm: var(--lake-ctl-h-settings-sm);
+}
+.settings-panel .config-group { margin: 0 0 var(--lake-space-xxxl); }
+.settings-panel .config-group:last-child { margin-bottom: 0; }
+.settings-panel .config-title {
+  margin: 0 0 var(--lake-space-md);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-body);
+  font-weight: var(--lake-font-weight-semibold);
+}
+/* 260930 重做（用户：整页按 AI 页新风格统一）：分组内容由「灰底块」改成「一叠白卡」。
+   卡 = 1px 边框 + 圆角；多段分组（AI 的 服务/凭据/模型与参数）各占一张卡，单段分组由
+   Group 自动包一张匿名 Section —— 只有一个表面实现，不再靠 CSS 覆盖叠出来。 */
+.settings-panel .config-items { display: flex; flex-direction: column; gap: var(--lake-space-lg); }
+.settings-panel .config-section {
+  border: 0.5px solid var(--lake-border-1);
+  /* 261110 spike：分组卡圆角升到 {rounded.card}(12)，与 Dialog/菜单的 10/14 档形成「卡 12」独立一档。 */
+  border-radius: var(--lake-radius-card);
+  background: var(--lake-bg-panel);
+  overflow: hidden;
+}
+/* 261029 用户点单：去掉分组标题的灰底色（此前 --lake-bg-subtle 在 AI 页被当成"灰色衔接条"，很丑）。
+   标题只做文字层级 + 一条细线；分组边界由卡片自身的 0.5px 边承担。 */
+.settings-panel .config-section__title {
+  padding: var(--lake-space-lg) var(--lake-space-xl);
+  border-bottom: 0.5px solid var(--lake-border-2);
+  background: transparent;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+  font-weight: var(--lake-font-weight-semibold);
+}
+.settings-panel .config-item,
+.settings-panel .config-block {
+  padding: var(--lake-space-lg) var(--lake-space-xl);
+  border-bottom: 0.5px solid var(--lake-border-2);
+}
+.settings-panel .config-item { min-height: calc(var(--lake-ctl-h) + var(--lake-space-xxxl)); }
+.settings-panel .config-item:last-child,
+.settings-panel .config-block:last-child { border-bottom: 0; }
+.settings-panel .config-item:hover { background: var(--lake-bg-hover); }
+.settings-panel .config-name,
+.settings-panel .config-block__name {
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-body);
+  /* 用户 260923：具体设置项名字（编辑器-正文字号 / 关于-字体…）600 显得过重，降一档为 medium(500) */
+  font-weight: var(--lake-font-weight-medium);
+}
+/* 名称行可带状态徽章（如 API Key 的「已保存」）：行内对齐，不要让图标/徽章把标题顶歪 */
+.settings-panel .config-name { display: flex; align-items: center; gap: var(--lake-space-sm); flex-wrap: wrap; }
+/* 说明紧跟名称，稍大一档便于阅读；增加组间距而非整行留白。 */
+/* 261125 M-02：设置表单标签的文字档上下文几何已收编进 compat.css「ln-* 上下文变体」块（原语家族单一来源）。 */
+.settings-panel .config-block__text { color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.settings-panel .config-item__ctl { flex: 0 0 auto; min-width: 200px; justify-content: flex-end; }
+/* 表单行（Field）：标题/说明在左、控件在右的单行版式（用户 261007：短配置不再堆叠）。
+   控件列固定占比并让输入/下拉铺满；字段错误自动折到下一行整宽。紧凑控件（开关/数字/段）仍走 Item。 */
+.settings-panel .config-item--field { flex-wrap: wrap; column-gap: var(--lake-space-xl); }
+/* flex-basis:0（不是 auto）：否则长说明按 max-content 撑开主列，flex-wrap 下会先把控件挤到下一行 */
+.settings-panel .config-item--field .config-item__main { flex-basis: 0; }
+/* 261116 用户验收：控件收窄后，说明文字必须吃掉让出来的空间 —— 字段行的控件列**不再预留 54%**，
+ * 改为「按控件实际宽度占位」（下拉 200 / 单行输入 300），文字列吸收剩余宽度。
+ * 这样不会出现「控件 200、列 391」的死白区（长说明被无谓折行），左右两列也不会互相挤。 */
+.settings-panel .config-item--field .config-item__ctl { flex: 0 0 auto; min-width: 200px; justify-content: flex-end; }
+/* 261116 用户验收（图3）：同一张卡里控件列必须对齐 —— 下拉自带 min-width:140，会缩在右缘，
+ * 与旁边 200 宽的输入框左缘错开。字段类控件在控件列内铺满（列宽由 .config-item__ctl 的 min-width 决定），
+ * 于是同组的下拉/输入左右边缘一致。只作用于控件列的直接子级，按钮仍按内容宽右对齐。 */
+/* 261116 用户验收（常规页）：下拉类控件不需要铺满控件列 —— 391px 的长条下拉反而难读。
+ * 统一窄栏宽 200px 并右对齐到控件列右缘；同组的下拉/输入因此仍然左右对齐（备份间隔 vs 保留份数）。
+ * ⚠️ 只改 feature 自有的 .settings-select：.ln-select* 属 kit 原语，跨所有权覆盖会被 primitives.test 拦。 */
+.settings-panel .config-item__ctl > .settings-select { flex: 0 0 200px; max-width: 200px; min-width: 0; }
+.settings-panel .config-item--field .config-item__ctl > .settings-input,
+.settings-panel .config-item--field .config-item__ctl > .settings-text-field { flex: 0 0 300px; width: 300px; min-width: 0; }
+.settings-panel .config-item--field .config-item__error { flex: 1 1 100%; }
+/* 字段级错误 / 行内提示（此前 .settings-hint 没有任何定义，这些文案是裸文本） */
+.settings-panel .config-item__error,
+.settings-panel .config-note {
+  margin-top: var(--lake-space-sm);
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-tiny);
+  line-height: var(--lake-line-height-snug);
+}
+.settings-panel .config-item__error { color: var(--lake-status-error); }
+/* 261116 用户验收（云端回收/备份/维护等 9 处整块行）：统一「标题+说明在左、操作组在右（与文字块垂直居中）、
+ * 其余内容（统计/检查结果/日志）整宽铺满」。此前操作组排在说明下一行，左侧必然留一条空带；
+ * 用 :has() 只命中**带操作组的整块行**，纯说明块/内容块不受影响。
+ * 与 .config-item（真·单行）的分工：单行/短配置走 Item，含多段内容的整块走这里。 */
+.settings-panel .config-block:has(> .config-block__actions) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--lake-space-xl);
+  align-items: start;
+}
+.settings-panel .config-block:has(> .config-block__actions) > .config-block__actions {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  justify-content: flex-end;
+  margin-top: 0;
+}
+.settings-panel .config-block:has(> .config-block__actions) > :not(.config-block__name):not(.ln-label__text):not(.config-block__actions) {
+  grid-column: 1 / -1;
+}
+
+/* 左侧分类导航 */
+.settings-panel .settings-nav-item {
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-small);
+}
+.settings-panel .settings-nav-item:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+/* .settings-panel .settings-nav-item.active 已收编到 kit 的 .ln-row.is-selected（260930）：
+   原先这里要在 feature 层再压一遍 legacy 的灰底选中态，现在 kit 层就赢了（legacy < kit < feature）。 */
+
+/* ── 大纲侧栏（P5-f）────────────────────────────────────────────────────
+ * 260923 收敛：原先此处有一整套 .outline-* 的 feature 层覆盖，与 src/features/outline/outline.css
+ * （legacy 层）同选择器互相压。现**全部并回 outline.css 单一来源**，这里不再重复。
+ * ⚠️ 增强大纲的样式一律只改 outline.css，不要再在更高层加覆盖。 */
+
+/* ── 小记工作台（P5-j；设计 11 卡片 / 03 列表项 / 05 对话框）──────────────
+ * 桌面专属层。小记原本已经大量走令牌，这里主要做三件事：① 去掉残留毛玻璃；
+ * ② 卡片/行态对齐 kit 规格；③ 标题排版对齐字号阶。 */
+/* .quick-note-convert-dialog 的表面已由标准 <Dialog>（.ln-dialog）提供，此处不再自造表面。 */
+.quick-note-entry {
+  border: 0.5px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-canvas);
+  box-shadow: var(--lake-shadow-card);
+}
+.quick-note-entry:hover { background: var(--lake-bg-panel); }
+.quick-note-entry.is-checked { border-color: var(--lake-accent); background: var(--lake-accent-tint); }
+.quick-notes-header h1 {
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-title);
+  font-weight: var(--lake-font-weight-semibold);
+}
+.quick-note-index-row:hover { background: var(--lake-bg-hover); }
+.quick-note-index-row:focus-within,
+.quick-notes-index .quick-note-index-row.is-checked {
+  background: var(--lake-accent-tint);
+  color: var(--lake-accent-text);
+}
+
+/* ── 第三方编辑器容器壳统一（P6；设计 MIGRATION §3「只统一容器层，内部一律不动」）──
+ * 表格（Univer）/ 多维表（自研）/ 画板（drawnix）三个编辑器此前都是「铺满整格、无边框」，
+ * 这里统一成与卡片语言一致的壳：radius md + 1px --lake-border-1 + 画布底。
+ * ⚠️ 内部观感一律不动：表格网格/多维表网格/画布/画布内的无边框处理都由各自 CSS 负责，
+ *    且那三个文件是**未分层**的（unlayered 优先于任何 @layer），所以这里只新增它们没设过的属性。 */
+.sheet-editor,
+.bitable-editor,
+.board-editor {
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+}
+
+/* 261112 Q1：.bitable-editor 的 background / 两个宿主的 overflow 已由各自 feature 层文件（bitableEditor.css /
+   boardEditor.css）声明并压死本处 legacy 副本 ⇒ 删除。.board-editor 的 background 仍只有这一处声明，保留。 */
+.board-editor {
+  background: var(--lake-bg-canvas);
+}
+
+/* ── 内核（lakex）编辑器跟随 App 主题 ────────────────────────────────────────
+ * 变量级映射已集中到**未分层**的 src/styles/kernel-theme.css（只有未分层 + 高特异性才能压过
+ * 内核注入的未分层 schema <style>；写在 @layer 里永远输——这是 260926 多次踩坑的根因）。
+ * 这里只保留内核**没有对应变量、只能改属性**的少数几处：容器底色 / 图标 sprite 的 fill /
+ * 工具条底色 / 图片占位块。 */
+/* 正文区容器本身（内核在 legacy 层给了浅色底，这里按主题改） */
+[data-theme="dark"] .document-pane .lake-editor-mount,
+[data-theme="warm"] .document-pane .lake-editor-mount {
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+}
+[data-theme="dark"] .lake-editor-mount .ne-editor-wrap-box,
+[data-theme="dark"] .lake-editor-mount .ne-editor,
+[data-theme="dark"] .lake-editor-mount .ne-ui,
+[data-theme="warm"] .lake-editor-mount .ne-editor-wrap-box,
+[data-theme="warm"] .lake-editor-mount .ne-editor,
+[data-theme="warm"] .lake-editor-mount .ne-ui {
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+}
+/* 图标 sprite（<use>）：内核没给 fill、默认黑 ⇒ currentColor 跟随 --lakex-editor-icon-primary
+ * （颜色本身已在 kernel-theme.css 映射，这里只补 fill）。 */
+[data-theme="dark"] .ne-ui .ne-icon use,
+[data-theme="warm"] .ne-ui .ne-icon use,
+[data-theme="dark"] .ne-ui .ne-icon path,
+[data-theme="warm"] .ne-ui .ne-icon path { fill: currentColor; }
+/* 内核另一处写死白底：.ne-ui-toolbar（小记/文档编辑器共用的工具条），以及文档内的图片占位块。
+ * 与上面的 .ne-ui 同一处修复（同一个桥，单一来源）。 */
+[data-theme="dark"] .ne-ui-toolbar,
+[data-theme="warm"] .ne-ui-toolbar {
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+}
+[data-theme="dark"] .ne-image-error,
+[data-theme="dark"] .ne-mock-image {
+  background: var(--lake-bg-block);
+}
+/* 深色工具条图标」曾被我记为缺陷 —— 实为误判：内核工具条那 33 个按钮在测试状态下全部 disabled:true
+ * （antd 禁用态 color = rgb(88,90,90)），是禁用色而非主题没跟上；改造前的深色基线同样如此。
+ * 因此**不加**任何覆盖（否则会把真正禁用的按钮也照亮）。 */
+
+/* ── 设置 · 资源：未引用资源浏览器（261006：**布局复刻思源资产页**，样式仍走我们自己的设计系统）
+ * 单栏上下分区：上半 = 操作 + 列表（吃满剩余高度、内容多了自己滚），下半 = 固定 1/3 高（内容区）的**纯预览**。
+ * 行 / 空态 / 图标按钮 / 徽章分别走 kit 的 .ln-row、.ln-empty、.ln-iconbtn、.badge —— 本块只写版面。 */
+
+/* 版式宿主是「资源空间」的 .resources-space-pane（壳层 chrome.css，与回收站同构）；
+ * 本块只管 pane 内部的件与版面：操作行 + 左 2/3 列表 / 右 1/3 纯预览（分栏比在 chrome.css）。 */
+.asset-browser__status { display: flex; align-items: center; gap: var(--lake-space-md); }
+.asset-browser__kind { flex: 0 0 auto; width: 132px; }
+.asset-browser__toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lake-space-sm); }
+.asset-browser__all { display: inline-flex; align-items: center; gap: 6px; color: var(--lake-text-2); font-size: var(--lake-font-size-small); cursor: pointer; }
+.asset-browser__summary { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-variant-numeric: tabular-nums; }
+.asset-browser__summary strong { color: var(--lake-text-2); font-weight: var(--lake-font-weight-medium); }
+.asset-browser__msg { padding: 6px 10px; border-radius: var(--lake-radius-sm); background: var(--lake-bg-subtle); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); }
+.asset-browser__list { min-height: 0; padding: 4px; overflow: auto; border: 0.5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); background: var(--lake-bg-panel); }
+.asset-browser__list:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: 1px; }
+.asset-browser__group + .asset-browser__group { margin-top: 4px; padding-top: 4px; border-top: 0.5px solid var(--lake-border-2); }
+.asset-browser__grouptitle { display: flex; align-items: center; gap: 6px; padding: 6px 8px 2px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.asset-browser__gcount { margin-left: auto; color: var(--lake-text-4); font-variant-numeric: tabular-nums; }
+.asset-browser__pick { flex: 0 0 auto; display: inline-flex; align-items: center; width: 16px; }
+.asset-browser__lock { color: var(--lake-text-4); font-size: var(--lake-font-size-micro); }
+.asset-browser__thumb { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border-radius: var(--lake-radius-xs); background: var(--lake-bg-subtle); }
+.asset-browser__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.asset-browser__size { flex: 0 0 auto; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-variant-numeric: tabular-nums; }
+/* 纯预览（右栏）：只有内容 —— 空态 / 不支持 / 已缺失一律只给一个图标，不放文字、不放按钮。
+ * 行必须是 minmax(0,1fr)：用 place-items:center 会让行变成 auto、img 的 height:100% 解析不出来
+ * （实测按宽度撑到 1034px 再被裁切）。图片/视频靠 object-fit: contain 留边，图标/音频各自居中。 */
+.asset-browser__preview { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr); overflow: hidden; border: 0.5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); background: var(--lake-bg-sunken); }
+.asset-browser__preview img,
+.asset-browser__preview video { width: 100%; height: 100%; object-fit: contain; }
+.asset-browser__preview iframe { width: 100%; height: 100%; border: 0; background: var(--lake-bg-panel); }
+.asset-browser__preview audio { width: min(420px, 90%); align-self: center; justify-self: center; }
+.asset-browser__placeholder { color: var(--lake-text-4); align-self: center; justify-self: center; }
+.asset-browser-confirm { width: min(460px, 92vw); }
+.asset-browser-confirm__list { margin: 0 0 8px; padding-left: 18px; color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+.asset-browser-confirm__note { margin: 0; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* S3 第三方服务说明（261017，用户要求对齐思源 S3 设置页的提醒样式）：
+   浅底 + 1px 边 + 标题 + 条款清单 + 免责声明；只在设置页 S3 分组顶部出现。 */
+/* 261116 用户验收（对标新版思源）：S3 配置收进弹窗后，设置页里只剩一行「同步服务配置」+ 右侧一列竖排按钮。
+ * 竖排由本类负责：flex 列的 align-items:stretch 让 .ln-btn 自然铺满列宽 —— **不写 .ln-btn 规则**
+ * （.ln-btn 是 kit 原语，跨所有权覆盖会被 styles/primitives.test 拦）。 */
+/* S3 配置弹窗（NativeDialog = 原生 <dialog> + .ln-dialog 骨架）。宽度沿用同族设置型弹窗（560），
+ * 字段在 560px 里改为上下堆叠（左右分栏会把说明挤成两行）。选择器只用自有类，不覆盖 .ln-dialog* 原语。 */
+.s3-config-dialog { width: min(560px, calc(100vw - 32px)); height: auto; max-height: min(82vh, 720px); }
+.s3-config-dialog__body { display: flex; flex-direction: column; gap: var(--lake-space-xs); }
+.s3-config-dialog .config-item--field { flex-direction: column; align-items: stretch; gap: var(--lake-space-xs); }
+.s3-config-dialog .config-item--field .config-item__ctl { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+.s3-config-dialog .settings-text-field { width: 100%; }
+.s3-config-dialog .s3-service-notice { margin: var(--lake-space-sm) 0 0; }
+.s3-config-dialog__msg { margin-top: var(--lake-space-sm); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-snug); }
+.s3-config-dialog__paste { margin-right: auto; }
+.settings-panel .s3-service-notice { display: flex; flex-direction: column; gap: 6px; margin: 14px 16px 4px; padding: 12px 14px; border: 0.5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); background: var(--lake-bg-block); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-normal); }
+.settings-panel .s3-service-notice__title { color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); }
+.settings-panel .s3-service-notice p { margin: 0; }
+.settings-panel .s3-service-notice ul { margin: 0; padding-left: 18px; }
+.settings-panel .s3-service-notice li { margin-top: 2px; }
+.settings-panel .s3-service-notice__warn { display: flex; align-items: flex-start; gap: 6px; color: var(--lake-status-pending); font-weight: var(--lake-font-weight-medium); }
+.settings-panel .s3-service-notice__warn svg { flex: 0 0 auto; margin-top: 1px; }
+.settings-panel .s3-service-notice__disclaimer { color: var(--lake-text-3); }
+
+/* 文档内嵌画板卡（Drawnix）的工具条几何（261114 用户图1）：独立画板文件（features/board/boardEditor.css）
+ * 与移动端（mobile/editor/edit-surface-kernel.css ⑤）都已钉死为「卡内左侧竖向轨」；这里补桌面文档编辑器的
+ * 同一份口径 —— 视口 ≤720px 时依赖包会把创建栏切成卡顶横轨、在窄文档里被裁；显式给回竖向轨 + 卡内纵向滚动。
+ * ⚠️ 选择器必须用 `ne-card[data-card-name]`（卡片是自定义元素，没有 .ne-card 类）。 */
+.lake-editor-tab ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar { top: 50%; left: 18px; right: auto; transform: translateY(-50%); max-width: none; max-height: calc(100% - 24px); overflow-x: hidden; overflow-y: auto; }
+.lake-editor-tab ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .stack_horizontal { grid-auto-flow: row; grid-template-columns: auto; grid-template-rows: none; }
+.lake-editor-tab ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .tool-icon { position: relative; }
+.lake-editor-tab ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .tool-icon > input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
+
+/* Lakex 视频卡（261117 用户反馈）：内核给完成态写死 450px 高，16:9/竖屏视频都会出现白边。
+ * 完成态按 intrinsic ratio 自适应；卡片宽度由 cardValue 的 __videoWidth（正文宽度百分比）投影到
+ * --lake-video-max-width。默认左对齐，可持久化为居中/右对齐；左右手柄可直接拖动宽度。 */
+.lake-editor-tab .ne-card-video-content.ne-card-video-done { display: flex; justify-content: flex-start; width: fit-content; max-width: 100%; height: auto; margin-inline: 0; background: transparent; }
+.lake-editor-tab .ne-card-video-content.ne-card-video-done video { display: block; width: auto; max-width: 100%; height: auto; object-fit: contain; border-radius: var(--lake-radius-sm); background: var(--lake-media-video); }
+.lake-editor-tab ne-card[data-card-name="video"]:has(.ne-card-video-done) { width: fit-content; max-width: min(100%, var(--lake-video-max-width, 100%)); margin-left: 0; margin-right: auto; }
+.lake-editor-tab ne-card[data-card-name="video"][data-video-align="center"]:has(.ne-card-video-done) { margin-inline: auto; }
+.lake-editor-tab ne-card[data-card-name="video"][data-video-align="right"]:has(.ne-card-video-done) { margin-left: auto; margin-right: 0; }
+.lake-editor-tab ne-card[data-card-name="video"]:has(.ne-card-video-done) .ne-card-container,
+.lake-editor-tab ne-card[data-card-name="video"]:has(.ne-card-video-done) .ne-card-video { width: auto; max-width: 100%; }
+/* 媒体缩放把手（261117 重构，手感对齐思源）：把手盒 = 媒体视觉盒（图片贴 img 实测盒、视频贴卡），
+ * 只在「宽度变化时会移动的边」出边缘长条 + 角点；几何公式与把手清单单一来源 mediaResizeGeometry.ts。
+ * 内核原生 .ne-ui-image-resizer 四角点/命中区由本模块接管（隐藏点与命中区，保留 selection box 描边）：
+ * 旧把手是「画框预览 + 松手跳变」，且右缘把手命中带会盖住右上/右下角（261117「四角不能用」主因）。 */
+/* 261122：把手盒必须**绝对定位**，否则它会以 inline-block 卡片的第二个子元素身份留在正常流里，
+   把图片高度再占一遍（用户报「图片上下都占空间、后面文字被推很远」；小记写作卡不在 .lake-editor-tab
+   作用域内，所以以前只有文档编辑器正常）。盒子只由我们的 mediaCardResize 挂载点创建 ⇒ 不分宿主。 */
+:is(ne-card[data-card-name="video"], ne-card[data-card-name="image"]) > .lake-media-resize-box { position: absolute; z-index: 3; pointer-events: none; }
+.lake-editor-tab ne-card[data-card-name="video"] > .lake-media-resize-box { inset: 0; }
+.lake-media-resize-box > .lake-media-resize-handle { position: absolute; z-index: 3; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; touch-action: none; }
+.lake-media-resize-box > .lake-media-resize-handle--edge-left,
+.lake-media-resize-box > .lake-media-resize-handle--edge-right { top: 6px; bottom: 6px; width: 16px; cursor: ew-resize; }
+.lake-media-resize-box > .lake-media-resize-handle--edge-left { left: -8px; }
+.lake-media-resize-box > .lake-media-resize-handle--edge-right { right: -8px; }
+.lake-media-resize-box > .lake-media-resize-handle--corner-tl,
+.lake-media-resize-box > .lake-media-resize-handle--corner-tr,
+.lake-media-resize-box > .lake-media-resize-handle--corner-br,
+.lake-media-resize-box > .lake-media-resize-handle--corner-bl { width: 16px; height: 16px; }
+.lake-media-resize-box > .lake-media-resize-handle--corner-tl { left: -8px; top: -8px; cursor: nwse-resize; }
+.lake-media-resize-box > .lake-media-resize-handle--corner-tr { right: -8px; top: -8px; cursor: nesw-resize; }
+.lake-media-resize-box > .lake-media-resize-handle--corner-br { right: -8px; bottom: -8px; cursor: nwse-resize; }
+.lake-media-resize-box > .lake-media-resize-handle--corner-bl { left: -8px; bottom: -8px; cursor: nesw-resize; }
+.lake-editor-tab :is(ne-card[data-card-name="video"], ne-card[data-card-name="image"]):is(:hover, .ne-focused, .lake-media-selected) .lake-media-resize-handle,
+.lake-media-resize-box > .lake-media-resize-handle:focus-visible { opacity: 1; pointer-events: auto; }
+.lake-media-resize-box > .lake-media-resize-handle--edge-left::after,
+.lake-media-resize-box > .lake-media-resize-handle--edge-right::after { content: ""; width: 3px; height: 40px; border-radius: var(--lake-radius-pill); background: var(--lake-accent); box-shadow: var(--lake-shadow-card); }
+.lake-media-resize-box > .lake-media-resize-handle--corner-tl::after,
+.lake-media-resize-box > .lake-media-resize-handle--corner-tr::after,
+.lake-media-resize-box > .lake-media-resize-handle--corner-br::after,
+.lake-media-resize-box > .lake-media-resize-handle--corner-bl::after { content: ""; width: 8px; height: 8px; border-radius: var(--lake-radius-pill); background: var(--lake-accent); box-shadow: var(--lake-shadow-card); }
+.lake-media-resize-box > .lake-media-resize-handle::before { content: attr(data-value); position: absolute; top: -22px; padding: 2px 6px; border-radius: var(--lake-radius-xs); color: var(--lake-bg-panel); background: var(--lake-text-1); font-size: var(--lake-font-size-micro); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; pointer-events: none; }
+body.lake-media-resizing .lake-media-resize-handle.is-active::before { opacity: 1; }
+body.lake-media-resizing { user-select: none; }
+body.lake-media-resizing[data-resize-cursor="ew-resize"] { cursor: ew-resize; }
+body.lake-media-resizing[data-resize-cursor="nesw-resize"] { cursor: nesw-resize; }
+body.lake-media-resizing[data-resize-cursor="nwse-resize"] { cursor: nwse-resize; }
+.lake-editor-tab ne-card[data-card-name="image"] .ne-ui-image-resizer,
+.lake-editor-tab ne-card[data-card-name="image"] .ne-ui-image-resizer-handler { display: none; }
+
+/* 书签卡封面「两级皆败」静默隐藏（261119 用户裁决；类由 features/editor/bookmarkCoverFallbackGuard 运行期加/摘）：
+ * 原 URL 与内核兜底图都加载失败 ⇒ 不再停在破图/兜底图。隐藏的是封面 img 本体（不动卡壳）：
+ * .ne-card-bookmark-content 是 flex，.body（flex:1）自然吃满 = 无封面排版；兄弟规则摘掉 .body 的
+ * 封面间距（内核 margin-left 16px / h5 12px），标题/来源行贴回内容内距 —— 卡高不变、行不塌、隐藏后零跳版。
+ * 本文件在 @layer feature ⇒ 层序压过内核 legacy 层的 .ne-card-bookmark-* 原规则，无需 !important。 */
+.lake-bookmark-cover-failed { display: none; }
+.lake-bookmark-cover-failed + .ne-card-bookmark-body,
+.lake-bookmark-cover-failed + .h5-ne-card-bookmark-body { margin-left: 0; }

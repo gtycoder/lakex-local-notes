@@ -1,0 +1,93 @@
+/* Univer 表格（kind=usheet）编辑器容器。
+ * 几何**自有**：宿主没有 grid-area/height 就会被父网格压成 2px（这正是「新建表格打开空白」的根因）。
+ * 与 .bitable-editor / .board-editor 同构：容器几何各自管。
+ * 显隐仍由 styles/app/tabs.css 的 :is(...) 按 data-active 控制（宿主同时带 .sheet-editor 别名类）。 */
+.usheet-editor {
+  grid-area: 1 / 1;
+  min-height: 0;
+  min-width: 0;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.usheet-editor .usheet-univer-root {
+  height: 100%;
+  width: 100%;
+}
+
+/* 261022：Univer 自带的 WorkbenchSkeleton（灰底 + shimmer 块）在生命周期 Ready 前**盖在内容上**，
+ * 而我们的实例 40ms 内就建好（createUniver 22ms + createWorkbook 22ms）——这层灰遮罩反而像"加载很慢"
+ * （用户 261022 报「主要就是这个灰色的遮罩感觉很慢」）。隐藏它、直接露出底层内容：表格首帧前是白底，
+ * 比灰块闪一下更不刺眼。只作用于 usheet 宿主，不影响其他 Univer 用法/其他文档类型。 */
+.usheet-editor div:has(> [data-u-comp="workbench-skeleton-content"]) { display: none; }
+
+/* 工具栏「收起 / 展开」（261009）：
+ * 收起 = 只藏掉页签行（ribbon-header-menu），保留工具行；工具仍跟随**选中的大分类**（不合并各分类）。
+ * 纵向位置不写死：由 syncRibbonToggleTop 量出工具行 top 写进 --usheet-ribbon-toggle-top（收起 / 展开自动跟随）。
+ * 规格对齐 Univer 工具按钮：24×24 / 圆角 4 / 静息透明 / 图标色 --lake-text-1。 */
+.usheet-editor.is-ribbon-collapsed [data-u-comp="ribbon-header-menu"] {
+  display: none;
+}
+
+.usheet-editor .usheet-ribbon-toggle {
+  position: absolute;
+  right: 8px;
+  top: var(--usheet-ribbon-toggle-top, 45px);
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-2xs);
+  background: transparent;
+  color: var(--lake-text-1);
+  cursor: pointer;
+  z-index: var(--lake-z-editor-sticky);
+}
+
+/* 独立槽位：左侧一条 1px 分隔线，把「收起 / 展开」和工具行分开（对齐 Univer 工具分组的分隔线口径）。 */
+.usheet-editor .usheet-ribbon-toggle::before {
+  content: "";
+  position: absolute;
+  left: -7px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--lake-border-1);
+}
+
+.usheet-editor .usheet-ribbon-toggle:hover {
+  background: var(--lake-bg-hover);
+}
+
+.usheet-editor .usheet-ribbon-toggle:active {
+  background: var(--lake-bg-press);
+}
+
+/* 给右侧「收起 / 展开」预留槽位（261009）：
+ * Univer 的溢出判定读的是 ribbon-toolbar 的 **contentRect.width**（不含 padding）⇒ 减少内容宽 =
+ * 「更多」更早出现并左移让出右侧。不预留时「开始」（工具最多）下「更多」占 gap 19–43，
+ * 而按钮占 9–33 ⇒ 实测**重叠**（截图里的 ⋯ 框压着 chevron）。56px 取自实测：更多右缘 19 → 47，
+ * 我们的分隔线在 gap 40，当前宽度下 14 个工具仍全部可见；窗口更窄时会更早收进「更多」（即预期行为）。 */
+.usheet-editor [data-u-comp="ribbon-toolbar"] {
+  padding-right: 50px;
+}
+
+/* 底部「计算条」（Sheet 标签 / 选区统计 / 缩放）**压到 30px**（261010 用户：先 36→32，再试 30）。
+ * 内核把这条的高度**写成行内样式** `style="height: 36px"`（实测；不是类，也不是变量）⇒ 层序/特异性都压不过，
+ * 只能用 `!important`（AGENTS §3#14 允许的唯一例外：第三方组件写进 element 的 inline style）。
+ * 注：ui-metrics 的「桌面 !important」只统计 `src/styles/index.css` 可达的入口图，本文件由组件直接 import、
+ *     不在其中 ⇒ 不占那 10 条额度；但理由同样写在规则处（这条改的是第三方组件）。
+ * 同时把 slide-tab-bar 的 py-1(4px) 用 `padding-block` 收到 1px，让 28px 的标签在 30px 里正好放得下
+ * （实测 30 = 28 + 1×2，标签自身几何不变）。 */
+.usheet-editor section:has([data-u-comp="slide-tab-bar"]) {
+  height: 30px !important;
+}
+
+.usheet-editor [data-u-comp="slide-tab-bar"] {
+  padding-block: 1px;
+}

@@ -1,0 +1,498 @@
+/* 基础层 · 小记工作台（.quick-note-* / .qn-*）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+.quick-notes-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  /* 小记编辑器的「展开」(内核 fullscreen) 以本容器为定位基准，见下方 .ne-ui-fullscreen 规则 */
+  position: relative;
+  /* 两栏各自滚动，外框不再整页滚（仿语雀小记：左写作面板常驻，右卡片流滚动） */
+  overflow: hidden;
+  /* 左内边距收窄：给右侧勾选框预留固定槽位后，写作栏整体左移一点，卡片位置基本不变 */
+  padding: calc(var(--topbar-height) + 14px) clamp(18px, 2.4vw, 32px) 0 14px;
+}
+
+/* 头部与两栏同栅格：右侧工具区起点 = 卡片列起点，多选全选框因此与卡片勾选框同列（用户 260915） */
+.quick-notes-header { display: grid; grid-template-columns: minmax(290px, 36%) minmax(0, 1fr); align-items: center; gap: 18px; margin-bottom: 12px; }
+
+.quick-notes-header h1 {margin: 0; letter-spacing: -.02em;}
+
+/* 标题 + 版式切换（对齐云端小记：分段控件紧挨标题右侧） */
+.quick-notes-title { display: flex; align-items: center; gap: var(--lake-space-lg); min-width: 0; }
+
+.quick-notes-header-tools { display: flex; align-items: center; gap: 6px; min-width: 0; }
+
+/* 多选态占用同一行：信息在左、动作在右（靠 spacer 撑开），不额外占卡片区高度 */
+.quick-notes-select-info { color: var(--lake-text-1); font-size: var(--lake-font-size-small); white-space: nowrap; margin-left: 2px; }
+
+.quick-notes-tools-divider { width: .5px; height: 14px; margin: 0 var(--lake-space-xxs); background: var(--lake-border-strong); }
+
+.quick-notes-tools-spacer { flex: 1 1 auto; min-width: 12px; }
+
+/* 头部小工具（多选 / 排序）：纯图标按钮，hover 才着色 */
+/* 工具钮 = ln-iconbtn（261110 审计：尺寸/悬停/选中态走原语；这里只留危险色）。 */
+
+
+
+
+
+.quick-notes-sort-wrap { position: relative; }
+
+/* 表面/定位/层序由标准 <Menu>（.ln-overlay-surface + .quick-notes-sort-menu）提供；这里只留内容尺寸。 */
+.quick-notes-sort-menu { display: grid; gap: 1px; min-width: 132px; padding: 4px; }
+
+.quick-notes-sort-menu button { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 0; border-radius: var(--lake-radius-2xs); color: var(--lake-text-1); background: transparent; font-size: var(--lake-font-size-small); text-align: left; cursor: pointer; }
+
+.quick-notes-sort-menu button:hover { background: var(--lake-bg-hover); }
+
+.quick-notes-menu-gap { width: 14px; }
+
+/* 类型筛选菜单：复用排序菜单表面，只补一条分隔线与选中项强调色（对齐语雀的绿色勾选语义）。 */
+.quick-notes-filter-menu__sep { height: 1px; margin: 4px 0; background: var(--lake-border-2); }
+.quick-notes-filter-menu button[aria-checked="true"] { color: var(--lake-accent-text); }
+
+/* 多选勾选框 = kit 的 .ln-check（261110 第二批上收；此前 .qn-check 写在本文件）。 */
+
+
+
+
+
+
+/* （多选条已并入头部那一行，见 .quick-notes-header-tools；这里只留链接按钮样式） */
+/* 261110 第二批：文字动作全部落 ln-btn 梯队（危险动作 = ln-btn--danger-text），feature 侧色块删除。 */
+
+
+
+
+
+
+
+/* 左右两栏：左＝常驻写作面板（含发布行），右＝小记卡片流，各自独立滚动 */
+.quick-notes-split { display: grid; grid-template-columns: minmax(290px, 36%) minmax(0, 1fr); gap: 18px; flex: 1; min-height: 0; padding-bottom: 18px; }
+
+.quick-notes-compose { display: flex; flex-direction: column; min-width: 0; overflow-y: auto; padding: 0 8px 8px 0; }
+
+/* 写作区四周各收一点（用户 260915）：外留 6px 空隙 + 内边距降一档，高度也略降 */
+/* 写作卡：不再拉满整列（用户 261021 点单「整体缩小一点、下边留一点空白」）；高度按视口给档，
+   长内容在卡内滚（编辑器自身 overflow:auto），卡片与动作行之间留白。 */
+.quick-notes-compose .quick-note-composer { flex: 0 0 auto; height: clamp(300px, calc(100% - 180px), 560px); min-height: 0; margin: 4px 0 6px 2px; }
+
+/* 勾选框固定槽位（勾选框在卡片外侧，与语雀一致）：常驻 30px，不再随多选态伸缩 */
+.quick-notes-list { --quick-notes-gutter: 30px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; padding-left: var(--quick-notes-gutter); }
+
+/* 列表版式（对齐云端）：左＝索引列表（窄列），右＝全尺寸编辑器（各自独立滚动） */
+.quick-notes-split--list { grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 14px; }
+.quick-notes-index-wrap { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* 标签行（对齐云端）：左侧「标签 ▾」，右侧条数/排序 */
+/* 列表视图左栏头：标题/版式切换/新建小记（对齐语雀：新建在左，右侧编辑区从顶部开始） */
+.quick-notes-list-head { display: flex; align-items: center; gap: 8px; min-height: 31px; margin-bottom: 12px; }
+.quick-notes-index-tools { display: flex; align-items: center; gap: 6px; padding: 0 2px 6px; border-bottom: 0.5px solid var(--lake-border-2); margin-bottom: 6px; }
+/* 「标签 ▾」筛选触发器 = ln-btn--ghost + compact（261110 第二批）；本类只留作 JSX/测试钩子。 */
+
+
+.quick-notes-tag-filter-menu { min-width: 220px; max-height: 320px; overflow-y: auto; }
+.quick-notes-tag-filter-menu button > .quick-notes-tag-ellipsis { flex: 1 1 auto; min-width: 0; }
+.quick-notes-tag-filter-menu__count { margin-left: auto; color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+/* 列表视图搜索：放大镜点击后替换「标签」位（对齐语雀）；Enter 过滤、× 清空、Esc 收起 */
+.quick-notes-index-search { display: flex; flex: 1 1 auto; align-items: center; gap: 4px; min-width: 0; min-height: 30px; padding: 0 8px; border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-xs); background: var(--lake-bg-panel); }
+.quick-notes-list-search { flex: 0 0 auto; margin-bottom: 10px; }
+.quick-notes-index-search:focus-within { border-color: var(--lake-accent); }
+.quick-notes-index-search > svg { flex: 0 0 auto; color: var(--lake-text-3); }
+.quick-notes-index-search input { flex: 1 1 auto; min-width: 0; border: 0; outline: none; color: var(--lake-text-1); background: transparent; font: inherit; font-size: var(--lake-font-size-small); }
+/* 清空搜索 = ln-iconbtn--compact（261110 审计）。 */
+
+/* 列表视图 ⋯ 菜单：类型 / 排序 / 批量操作 */
+.quick-notes-more-menu { min-width: 200px; max-height: 360px; overflow-y: auto; }
+.quick-notes-menu-section { padding: 4px 8px 2px; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.quick-notes-batch { display: flex; align-items: center; gap: 8px; padding: 4px 2px 8px; }
+.quick-notes-tool-btn--danger { color: var(--lake-status-error); }
+/* 行内「⋯」与复选框：默认隐藏，hover/选中/菜单展开时显形（对齐云端） */
+.quick-note-index-row { position: relative; display: flex; align-items: center; gap: 4px; padding-right: 4px; }
+.quick-note-index-check { flex: 0 0 auto; opacity: 0; }
+.quick-note-index-row:hover .quick-note-index-check,
+.quick-note-index-row:focus-within .quick-note-index-check,
+.quick-note-index-row.is-selecting .quick-note-index-check,
+.quick-note-index-row.is-checked .quick-note-index-check { opacity: 1; }
+.quick-note-index-main { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 6px 4px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* （行文本省略五件套已收进 compat.css 的 .ln-list-item__text 原语，261125 审计 S-06；此处勿再 scoped 重写。） */
+/* 261125 M-02：.ln-list-item__meta 的小记上下文几何（恒单行）已收编进 compat.css「ln-* 上下文变体」块。 */
+.quick-note-index-actions { position: relative; flex: 0 0 auto; display: flex; align-items: center; opacity: 0; }
+.quick-note-index-row:hover .quick-note-index-actions,
+.quick-note-index-row:focus-within .quick-note-index-actions { opacity: 1; }
+/* 表面/定位/层序由标准 <Menu> 提供；这里只留内容尺寸。 */
+.quick-note-row-menu { display: grid; gap: 1px; min-width: 132px; padding: 4px; }
+.quick-note-row-menu button { padding: 6px 10px; border: 0; border-radius: var(--lake-radius-2xs); color: var(--lake-text-1); background: transparent; font-size: var(--lake-font-size-small); text-align: left; cursor: pointer; }
+.quick-note-row-menu button:hover:not(:disabled) { background: var(--lake-bg-hover); }
+.quick-note-row-menu button:disabled { opacity: .45; cursor: default; }
+/* 顶部「新建小记」（对齐云端图3：绿色羽毛 + 号） */
+/* 新建钮 = ln-iconbtn（261110 审计），这里只保留组合图标的定位。 */
+
+.quick-notes-new__icon { position: relative; display: inline-flex; align-items: center; color: var(--lake-accent-text); }
+.quick-notes-new__icon > svg:last-child { position: absolute; right: -3px; bottom: -3px; }
+.quick-notes-hint { margin-bottom: 8px; padding: 6px 10px; border-radius: var(--lake-radius-sm); color: var(--lake-text-3); background: var(--lake-bg-hover); font-size: var(--lake-font-size-tiny); }
+.quick-notes-index { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
+/* 261125 M-02：小记索引行的整宽可点几何已收编进 compat.css「ln-* 上下文变体」块。 */
+.quick-notes-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* 列表视图右侧：去掉卡片边框/圆角，编辑器直接铺开（对齐文档页观感，用户 260919 要求试试） */
+.quick-notes-detail .quick-note-composer { border: 0; border-radius: 0; padding: 0; }
+.quick-notes-detail .quick-note-composer { flex: 1; min-height: 320px; }
+
+/* 卡片左侧 30px 是勾选框槽位；timeline 自己滚动后必须把这条槽位包进滚动容器，
+   否则 overflow 会把 left:-30px 的 .quick-note-select 裁掉（261021 用户报「批量态没了」）。 */
+.quick-notes-list .quick-notes-timeline { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-left: calc(-1 * var(--quick-notes-gutter)); padding-left: var(--quick-notes-gutter); }
+
+.quick-notes-count { flex: 0 0 auto; padding: 5px 9px; border-radius: var(--lake-radius-pill); color: var(--lake-accent-text); background: color-mix(in srgb, var(--lake-accent) 12%, transparent); font-size: var(--lake-font-size-micro); font-weight: var(--lake-font-weight-semibold); }
+
+.quick-notes-error { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 9px 11px; border: 0.5px solid color-mix(in srgb, var(--lake-status-error) 20%, transparent); border-radius: var(--lake-radius-sm); color: var(--lake-status-error); background: color-mix(in srgb, var(--lake-status-error) 6%, transparent); font-size: var(--lake-font-size-tiny); }
+
+
+
+/* 261112 Q1：.quick-note-entry 的 border/border-radius 已被 feature 层（styles/feature.css）压死 ⇒ 只留 composer。 */
+.quick-note-composer { border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-md); }
+
+.quick-note-composer { display: flex; flex-direction: column; padding: 10px 12px 12px; }
+
+/* 写作区 = 单个 Lake 内核实例（260919）：外层撑开、内层编辑器滚动，替代原 textarea。 */
+.quick-note-composer .quick-note-editor { flex: 1; width: 100%; min-height: 200px; display: flex; flex-direction: column; overflow: auto; font: 450 var(--lake-font-size-body)/1.7 var(--lake-font-family); }   /* 261008：字体走令牌（原写死的系统栈不是 MiSans） */
+
+.quick-note-composer .quick-note-editor > .lake-editor-mount { flex: 1; min-height: 200px; }
+
+/* 261009 B1：窄窗（1000px 档）下写作区分栏只有 ~346px，动作行三个按钮也要防挤压 ⇒
+   "整组不收缩 + 放不下就换行"（子项 nowrap 是必需的：允许按钮内部折行才是这条缺陷的成因）。 */
+.quick-note-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; row-gap: 4px; margin-top: 10px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+.quick-note-composer-actions > * { flex: 0 0 auto; white-space: nowrap; }
+
+/* 动作行按版式分组（260920）：写作卡＝「小记一下 / 取消 / 提示」靠左；编辑既有小记＝「取消 / 保存」整组靠右下。
+   改前用一个 `flex: 1` 的空占位把「取消」顶到最右，保存和取消分居两个角落（用户反馈太偏僻）。 */
+.quick-note-composer-actions--inline { justify-content: flex-end; gap: 8px; }
+
+/* 卡片内编辑（分块视图）：动作行落在卡片页脚位置，补上与正文一致的左右/下内边距，避免贴住卡片边框。 */
+.quick-note-entry.editing .quick-note-composer-actions { padding: 0 12px 12px; }
+
+/* 编辑既有小记（inline 版式）：**标签行并进动作行** —— 标签靠左、按钮靠右，同一行（用户 261111 点单：
+   原先标签单独一行贴在卡片左下角，离「取消 / 保存」很远）。 */
+.quick-note-composer-actions--inline .quick-note-tags { flex: 0 1 auto; flex-wrap: nowrap; min-height: 0; margin: 0; overflow-x: auto; scrollbar-width: none; }
+.quick-note-composer-actions--inline .quick-note-tags::-webkit-scrollbar { display: none; }
+.quick-note-composer-actions > .quick-note-actions-spacer { flex: 1 1 auto; }
+
+/* 展开态（内核 fullscreen）：动作行必须浮在展开层之上，否则「保存 / 取消」既看不到也点不到
+   —— `.ne-ui-fullscreen` 的定位基准就是动作行所在的盒子（面板 / 卡片），z-index 30 会整个盖住它。
+   浮层贴该盒子右下角成一组；展开后工具栏已可见，提示文案隐去（否则压在正文上是噪音）。 */
+.quick-notes-compose:has(.ne-ui-fullscreen) .quick-note-composer-actions,
+.quick-notes-detail:has(.ne-ui-fullscreen) .quick-note-composer-actions,
+.quick-note-entry.editing:has(.ne-ui-fullscreen) .quick-note-composer-actions {
+  position: absolute; right: 16px; bottom: 14px; z-index: 31; margin: 0;
+  padding: 6px 8px; border: 0.5px solid var(--lake-border-1); border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel); box-shadow: var(--lake-shadow-card);
+}
+
+/* 展开态下的**反馈**（保存失败/提示条）同样不能被展开层盖住：展开层铺满面板 + z-index:30
+   ⇒ 错误条原本在面板里是普通流内容，整块被盖住，用户只会看到按钮闪、看不到失败原因（260920 用户报「点保存反复闪、退不出去」）。
+   抬到 z-index:32 并改成贴面板左下角的浮层，与右下角的动作行成一对。 */
+.quick-notes-pane:has(.ne-ui-fullscreen) .quick-notes-error,
+.quick-notes-pane:has(.ne-ui-fullscreen) .quick-notes-hint {
+  position: absolute; left: 16px; bottom: 14px; z-index: 32; margin: 0;
+  max-width: min(520px, calc(100% - 240px)); box-shadow: var(--lake-shadow-card);
+}
+
+/* 分块视图的**编辑态卡片**自身不做定位上下文（不是只在展开时）：内核的展开层 `.ne-ui-fullscreen`
+   是 `position:absolute; inset:0`，按最近的定位祖先定位 —— 卡片若仍是 `position:relative`，
+   展开就只覆盖**卡片那一小块**（实测 793×274，工具条被挤成溢出、页脚压正文，用户 260920 截图 3）。
+   ⚠️ 必须常驻、不能用 `:has(.ne-ui-fullscreen)`：内核在"点击编辑器外部"时会**瞬间摘掉再装回**
+   fullscreen 类，`:has()` 随之在"匹配/不匹配"之间跳 ⇒ 展开层高度在 810 ↔ 222 之间抖
+   （实测一帧内掉到 222、约 150ms 后弹回），鼠标下的「保存/取消」跟着跑掉 ⇒ **真鼠标点了没反应**
+   （合成 `.click()` 因为不经过命中测试反而正常）。常驻后容器尺寸全程稳定。
+   编辑态不渲染卡片预览/勾选框，退出定位上下文不影响别的东西。 */
+.quick-note-entry.editing { position: static; }
+
+/* 动作行直接复用 kit 的 ln-btn 三档（primary / secondary / ghost）；这里只收紧小记的密度。 */
+.quick-note-composer-actions .quick-note-publish, .quick-note-composer-actions .quick-note-discard, .quick-note-convert-dialog .quick-note-convert-cancel { height: 28px; min-height: 28px; padding: 0 10px; border-radius: var(--lake-radius-xs); font-size: var(--lake-font-size-tiny); }
+
+/* 260920 清理：早期的「草稿图片网格 / 已存图片网格 / 已存媒体列」三套类已随卡片预览改自研只读渲染而废弃
+   （`QuickNotePreview` 用 .quick-note-preview-* 一套），删掉其遗留规则，媒体样式只剩下面这一套。 */
+/* 自带表情选择器（261010 起）——**261013 改成微信样式**（用户定稿：分类放顶部，更适合输入）。
+   为什么自建：内核「表情」只插一张点不开的空占位卡（实测两次）。形态 = 顶部分类条（搜索 / 最近 / 8 组）
+   + 浅灰底大格子 + 空态；表面沿用浮层令牌，定位由 JS 按**真实尺寸**夹进视口（同 usePopoverPosition 口径）。 */
+.quick-note-emoji-panel { position: fixed; z-index: var(--lake-z-overlay-menu); display: flex; flex-direction: column; gap: 6px; padding: 8px; width: min(360px, calc(100vw - 16px)); border: 0.5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); background: var(--lake-bg-panel); box-shadow: var(--lake-shadow-popover); }
+.quick-note-emoji-panel__cats { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.quick-note-emoji-panel__cats::-webkit-scrollbar { display: none; }
+.quick-note-emoji-panel__cat { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; color: var(--lake-text-2); font-size: var(--lake-font-size-title); line-height: 1; cursor: pointer; }
+.quick-note-emoji-panel__cat.is-active { background: var(--lake-bg-block); color: var(--lake-text-1); }
+.quick-note-emoji-panel__search { display: none; }
+.quick-note-emoji-panel__search.is-open { display: block; }
+.quick-note-emoji-panel__search input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 10px; border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); background: var(--lake-bg-panel); color: var(--lake-text-1); font-size: var(--lake-font-size-tiny); outline: none; }
+.quick-note-emoji-panel__body { max-height: 236px; overflow-y: auto; padding: 4px; border-radius: var(--lake-radius-sm); background: var(--lake-bg-block); }
+.quick-note-emoji-panel__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.quick-note-emoji-panel__cell { display: flex; align-items: center; justify-content: center; height: 34px; padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; font-size: var(--lake-font-size-h1); line-height: 1; cursor: pointer; }
+.quick-note-emoji-panel__cell:hover { background: var(--lake-bg-hover); }
+.quick-note-emoji-panel__empty { padding: 20px 8px; text-align: center; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+.quick-note-file-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 8px 10px; border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); color: var(--lake-text-1); font-size: var(--lake-font-size-small); }
+
+/* 卡片预览（自研只读渲染，零内核实例）：块级结构 + 行内格式 + 媒体就地渲染 */
+.quick-note-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.quick-note-preview.is-collapsed { overflow: hidden; position: relative; }
+.quick-note-preview.is-collapsed::after { content: ""; position: absolute; inset: auto 0 0 0; height: 44px; background: linear-gradient(to bottom, transparent, var(--lake-bg-panel)); pointer-events: none; }
+.quick-note-preview-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 4px; border: 0; color: var(--lake-accent-text); background: transparent; font-size: var(--lake-font-size-tiny); cursor: pointer; }
+.quick-note-preview-paragraph { margin: 0; white-space: pre-wrap; }
+/* 卡片预览的标题只比正文大一档（261111 用户报「都是 15px 为什么有的字大有的字小」——
+   根因是 **两条渲染路径的字号没对齐**：快路径正文 14 / 标题 20-15.5，内核兜底整篇吃挂载点默认 18。
+   现在：内核兜底 prefs.fontSize = 14（与快路径正文同档），快路径标题也收到 15.5/14 两档。 */
+.quick-note-preview-heading { margin: 2px 0 0; font-size: var(--lake-font-size-body); }
+.quick-note-preview h1.quick-note-preview-heading { font-size: var(--lake-font-size-bodyLg); }
+.quick-note-preview h2.quick-note-preview-heading { font-size: var(--lake-font-size-body); }
+.quick-note-preview-list { margin: 0; padding-left: 22px; }
+.quick-note-preview-list li { margin: 1px 0; }
+.quick-note-preview-task { list-style: none; display: flex; align-items: flex-start; gap: 6px; margin-left: -18px; }
+.quick-note-preview-task input { margin-top: 4px; }
+.quick-note-preview-quote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--lake-border-2); color: var(--lake-text-3); }
+.quick-note-preview-divider { width: 100%; margin: 4px 0; border: none; border-top: 0.5px solid var(--lake-border-2); }
+.quick-note-preview-image { display: block; width: auto; max-width: 100%; max-height: 460px; object-fit: contain; border-radius: var(--lake-radius-sm); cursor: zoom-in; }
+.quick-note-preview-video { display: block; width: 100%; max-width: 420px; max-height: 260px; border-radius: var(--lake-radius-sm); background: var(--lake-media-video); }
+.quick-note-preview-audio { width: 100%; max-width: 420px; height: 36px; }
+.quick-note-preview-unsupported { align-self: flex-start; padding: 4px 8px; border: 0.5px dashed var(--lake-border-2); border-radius: var(--lake-radius-xs); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* 内核兜底渲染（261010）：正文出现快路径还原不了的块时，整条卡片由内核只读视图画。
+   内核阅读态根节点 `.ne-viewer` 是 height:100% + overflow-y:auto（为"整页阅读"设计），
+   放进卡片必须交回内容高度 —— 否则要么被压成固定高、要么卡片里出现第二个滚动条。 */
+.quick-note-kernel-preview { min-width: 0; max-width: 100%; }
+.quick-note-kernel-preview .ne-viewer { height: auto; overflow: visible; min-width: 0; max-width: 100%; }
+/* 卡片预览的字号口径（261111 用户报「都是 15px 为什么有的字大有的字小」）：
+   快路径正文 14 / 标题 15.5，而内核兜底的内核标题是 **em 倍数**（h1 = 2em ⇒ 28px），正文行高也到 1.85
+   ⇒ 同一屏里两种渲染路径的字号/行距看着不一样。这里把内核兜底的标题压到卡片档、行高对齐快路径。
+   （选择器打在内核实际元素 ne-heading-content / ne-p 上；本文件在 legacy 层且晚于内核样式导入 ⇒ 直接生效。） */
+/* 内核标题的字号写在内核元素自己身上（ne-h1 及其子 ne-heading-content → ne-text 都是 em 倍数），
+   所以三层都要打：外层标题元素 / 内容层 / 文本层。h1 收 15.5（与快路径标题同档），h2–h6 收 14（正文档）。 */
+.quick-note-kernel-preview .ne-viewer ne-h1,
+.quick-note-kernel-preview .ne-viewer ne-h1 ne-heading-content,
+.quick-note-kernel-preview .ne-viewer ne-h1 ne-heading-content ne-text { font-size: var(--lake-font-size-bodyLg); line-height: var(--lake-line-height-normal); }
+.quick-note-kernel-preview .ne-viewer :is(ne-h2, ne-h3, ne-h4, ne-h5, ne-h6),
+.quick-note-kernel-preview .ne-viewer :is(ne-h2, ne-h3, ne-h4, ne-h5, ne-h6) ne-heading-content,
+.quick-note-kernel-preview .ne-viewer :is(ne-h2, ne-h3, ne-h4, ne-h5, ne-h6) ne-heading-content ne-text { font-size: var(--lake-font-size-body); line-height: var(--lake-line-height-normal); }
+.quick-note-kernel-preview .ne-viewer ne-p { line-height: 1.68; }
+/* 内核兜底预览 = 卡片里「同一份正文」的第二种渲染，只保留内容本身：
+   ① 藏掉内核阅读页自带的控件（「返回文档」= ne-ui-exit-max-view-btn），卡片预览里不该出现；
+   ② 块间距 / 列表缩进对齐快路径（标题下 6 / 引用上下 6 / 列表 22 / 表格下 10），避免同屏两种节奏。 */
+.quick-note-kernel-preview .ne-ui-exit-max-view-btn { display: none; }
+.quick-note-kernel-preview .ne-viewer ne-h1 { margin-bottom: 6px; }
+.quick-note-kernel-preview .ne-viewer ne-quote { margin: 6px 0; }
+.quick-note-kernel-preview .ne-viewer ne-uli { padding-left: 22px; }
+.quick-note-kernel-preview .ne-viewer ne-table-hole { margin-bottom: 10px; }
+/* 卡片预览里的宽表格不露横向滚动条（内核 table 最小宽 750 > 卡片宽，会画出一条灰色滚动条，像渲染异常）：
+   视觉隐藏滚动条，内容仍可触控/滚轮横向查看。 */
+.quick-note-kernel-preview .ne-viewer ne-table-inner-wrap { scrollbar-width: none; }
+.quick-note-kernel-preview .ne-viewer ne-table-inner-wrap::-webkit-scrollbar { display: none; }
+
+/* 小记编辑器的「展开」(内核 fullscreen) 适配窗口外壳：
+   内核 `.ne-ui-fullscreen{position:fixed;inset:0;z-index:1000}` 是为「无外壳编辑器」设计的，
+   直接用在我们的窗口里会盖住红绿灯/顶栏/侧栏（用户 260919 报「样式错乱、收起不了」）。
+   适配：把它限定在小记面板内绝对定位，外壳与窗口控件始终可见；退出按钮随之改为面板内右上角。 */
+.quick-notes-pane .lake-editor-mount.ne-ui-fullscreen {
+  /* 内核 legacy 的 position:fixed!important 会压过普通 absolute（实测仍 top=0，盖红绿灯）。
+     必须用 important 覆盖该第三方规则；仍限定于桌面小记，不改内核或移动端。 */
+  position: absolute !important;
+  inset: 0;
+  z-index: 30; /* 低于顶栏标签/侧栏：外壳始终可见 */
+  height: auto;
+}
+.quick-notes-pane .ne-ui-exit-fullscreen { position: absolute; top: 6px; right: 6px; }
+
+/* 261110 用户报「小记展示不能左右滑动、要自动适应可视宽度」：
+   时间线是单列网格，隐式轨道默认按**最宽卡片**（= max-content）定宽 ⇒ 整列被撑出可视区、内容右侧被裁。
+   显式钉成 minmax(0, 1fr) 让轨道等于容器宽，长文本/代码/表格由卡片内部自己换行或滚动。 */
+.quick-notes-timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; align-content: start; padding-bottom: 4px; }
+
+/* min-width:0 = 允许卡片比内容窄（否则 grid/flex 子项按 min-content 撑开）；
+   overflow-wrap:anywhere = 超长 URL / 无空格串也在卡片内换行，不撑破宽度。 */
+.quick-note-entry { position: relative; min-width: 0; padding: 14px; overflow-wrap: anywhere; }
+
+/* 多选态：整卡可点选，动作行让位给勾选框 */
+.quick-note-entry.selecting { cursor: pointer; }
+
+.quick-note-entry.selecting .quick-note-card-actions { display: none; }
+
+.quick-note-select { position: absolute; left: calc(-1 * var(--quick-notes-gutter, 30px)); top: 13px; opacity: 0; }
+
+/* 勾选框默认藏在左侧槽位里，hover / 键盘聚焦 / 已选 / 多选态才显形。
+   注意它落在卡片盒子之外：只写 "卡片 hover" 会在鼠标移向勾选框时（指针已离开卡片）闪没，
+   所以勾选框自身 hover 也要保持，并用伪元素把命中区向外扩 8px 跨过那条空隙。 */
+.quick-note-select:hover { opacity: 1; }
+
+.quick-note-select::after { content: ""; position: absolute; inset: -8px; }
+
+.quick-note-entry:hover .quick-note-select,
+.quick-note-entry:focus-within .quick-note-select,
+.quick-note-entry.is-checked .quick-note-select,
+.quick-notes-list.selecting .quick-note-select { opacity: 1; }
+
+/* overflow:clip 与 hidden 一样裁圆角，但不会把 grid item 的内容高度塌成 min-size 0
+   （261021 全局搜索跳转时暴露：编辑卡在 timeline 里高度 2px、内容被裁）。 */
+.quick-note-entry.editing { padding: 0; overflow: clip; }
+
+.quick-note-entry.editing .quick-note-composer { border: 0; border-radius: 0; box-shadow: none; }
+
+.quick-note-entry > header { display: flex; align-items: center; gap: 8px; min-height: 20px; }
+
+.quick-note-entry time { font-size: var(--lake-font-size-micro); font-weight: var(--lake-font-weight-semibold); }
+
+.quick-note-entry p { margin: 9px 0 0; white-space: pre-wrap; line-height: 1.68; }
+
+/* 卡片动作默认收起（用户 260915：可以做收起），hover / 键盘聚焦时才显形 */
+.quick-note-card-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; opacity: 0; }
+
+.quick-note-entry:hover .quick-note-card-actions,
+.quick-note-entry:focus-within .quick-note-card-actions { opacity: 1; }
+
+
+
+
+
+.quick-note-conflict { padding: 2px 6px; border-radius: var(--lake-radius-pill); color: var(--lake-status-pending); background: var(--lake-status-pending-soft); font-size: var(--lake-font-size-nano); }
+
+.quick-note-entry.conflict { border-color: var(--lake-conflict-border); }
+
+.quick-note-convert-dialog { width: min(390px, 100%); padding: 20px; }
+
+.quick-note-convert-dialog h3 { margin: 0; color: var(--lake-text-1); font-size: var(--lake-font-size-title); }
+
+.quick-note-convert-dialog p { margin: 8px 0 15px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); line-height: 1.55; }
+
+.quick-note-convert-dialog footer { display: flex; justify-content: flex-end; margin-top: 14px; }
+
+/* 小记工作台：与主界面同族的中性渐变 */
+@media (min-width: 761px) {
+  .quick-notes-pane {
+    background: var(--lake-bg-window);
+  }
+}
+
+.quick-note-notebook-list { margin: 0 -20px; padding: 4px 0; }
+
+/* 小记工作台在窄窗（≤560px）：左右两栏叠成单栏、头部工具收紧，避免右侧溢出 */
+@media (max-width: 560px) {
+  .quick-notes-header { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .quick-notes-header .quick-notes-header-tools { gap: 4px; }
+
+  .quick-notes-split { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .quick-note-composer { min-height: 150px; }
+  .quick-notes-list { --quick-notes-gutter: 22px; }
+}
+
+/* ── P7-c 归并：原 src/styles/quick-notes.css 的内容并入此处（两者在 legacy 层内原本相邻，
+ * 且经选择器比对**无中间文件重叠** ⇒ 层叠等价；同名文件对 4 → 3）。 ── */
+/* Quick Notes keeps its independent workspace identity while sharing shell semantics. */
+.quick-notes-pane { background: var(--lake-bg-window); }
+.quick-note-composer { border-color: var(--lake-border-1); background: var(--lake-bg-panel); box-shadow: var(--lake-shadow-card); }
+/* 261112 Q1：.quick-note-entry 的 border/border-radius/background/box-shadow/border-color 全部由 styles/feature.css
+   的 `.quick-note-entry { border: …; background: …; box-shadow: … }`（更高层）压死 ⇒ 本文件不再重复。 */
+.quick-note-composer textarea,
+.quick-note-entry p { color: var(--lake-text-1); }
+.quick-note-entry time { color: var(--lake-text-3); }
+
+
+/* ── 以下规则自 `src/styles/ui-polish.css` 按职责并入（260916 S2/S3，只搬家不改声明）：小记入口 ── */
+/* ---- 跨屏微交互一致性收口（仅渲染层 CSS，不重排布局 / 不动内核） ----
+ * 按压反馈只给独立卡片（小记）。设置/历史/回收站的密集列表行用思源式 hover 底色反馈，
+ * 不做 scale：一行只有 28~40px，按压缩放会让文字抖动，还与滚动条抢空间。
+ * 侧栏 note-row / tree-row 的 transform 被拖拽占用，按压改用 filter:brightness。 */
+/* 261111 用户点单：**卡片点击 / 选中不再有任何缩放抖动**（原先 `:active` 有 scale(.98) + transition）。
+   按压反馈只留在 kit 原语（.ln-btn / .ln-iconbtn）上 —— DESIGN Motion 的既有口径；
+   整卡是内容面，缩放会在点选/编辑时把内容一起抖一下，体感很差。
+   下面这条 editing 守卫保留：万一以后又给卡片加 transform，编辑态绝不能被带上（260920 真凶）。 */
+
+/* 编辑态卡片**禁止**按压缩放（260920 实测的真凶）：
+   `transform` 会让元素成为绝对定位后代的**定位基准**（CSS 规范），而卡片编辑态里挂着
+   内核的展开层 `.ne-ui-fullscreen`（`position:absolute; inset:0`，本应相对小记面板铺满）。
+   一旦按下鼠标触发 `:active` 的 scale，定位基准瞬间变成卡片 ⇒ 展开层高度从 810 掉到 ~220、
+   鼠标下的「保存/取消」跑掉 ⇒ **真鼠标点了没反应、面板一闪一闪**（合成 `.click()` 绕过命中测试，所以脚本测着是好的）。 */
+.quick-note-entry.editing,
+.quick-note-entry.editing:active {
+  transform: none;
+}
+
+/* ── 小记标签（261020）────────────────────────────────────────
+ * 标签只存在于 `.qnote`；筛选条与选择器的候选集合从有效小记现算。
+ * 261110 第二批按钮审计：chip 的视觉/几何（普通 / 选中 / 添加 / 移除 / 禁用五态）全部上收到
+ * kit 的 `.ln-chip`（与移动端 `.mb-chip` 同口径）；本文件只留「标签条」布局 + 30px 档的容器变量，
+ * 不再出现 `.feature .ln-chip` 这种跨所有权覆盖（primitives.test.ts 基线 0）。 */
+.quick-notes-tagbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* 右侧筛选条上的标签 chip：对齐语雀的 30px 档 / 正文档字号（卡片内仍用原语默认 24）。 */
+  --ln-chip-height: 30px;
+  --ln-chip-gap: 0;
+  --ln-chip-font-size: var(--lake-font-size-body);
+}
+.quick-notes-tagbar::-webkit-scrollbar { display: none; }
+.quick-note-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; min-height: 24px; }
+.quick-note-card-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* 全局搜索定位：短暂高亮目标卡片/行（只定位，不进编辑态） */
+.quick-note-entry.is-revealed { border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-accent-tint); }
+.quick-note-index-row.is-revealed { background: var(--lake-bg-selected); }
+.quick-note-tag-picker { display: flex; flex-direction: column; gap: 6px; width: 320px; padding: 10px; }
+.quick-note-tag-picker__head { display: flex; align-items: center; gap: 6px; color: var(--lake-text-1); font-size: var(--lake-font-size-small); }
+.quick-note-tag-picker__input { width: 100%; }
+.quick-note-tag-picker__error { color: var(--lake-status-error); font-size: var(--lake-font-size-micro); }
+/* 候选行/新建行 = kit 的 .ln-menu__item（261110 第二批；菜单行身份，与 AI 写作提示词库同款）。 */
+/* 悬停交给 .ln-menu__item（单一来源）。 */
+
+
+.quick-note-tag-picker__count { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); font-variant-numeric: tabular-nums; }
+.quick-note-tag-picker__section { margin-top: 2px; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.quick-note-tag-picker__list { display: flex; flex-direction: column; gap: 1px; max-height: 220px; overflow-y: auto; }
+.quick-note-tag-picker__empty { padding: 8px 6px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* 标签管理（261024）：标签表是唯一来源；行 = 拖拽柄 + 置顶 + 名称 + 计数 + 动作 */
+
+.quick-note-tag-manager { width: min(560px, calc(100vw - 48px)); }
+.quick-note-tag-manager__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.quick-note-tag-manager__head h3 { margin: 0; font-size: var(--lake-font-size-title); }
+.quick-note-tag-manager__search { display: flex; align-items: center; gap: 6px; width: 100%; margin-bottom: 8px; color: var(--lake-text-3); }
+.quick-note-tag-manager__list { display: flex; flex-direction: column; gap: 2px; max-height: min(52vh, 420px); overflow-y: auto; }
+.quick-note-tag-manager__row { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 4px; border-radius: var(--lake-radius-2xs); }
+.quick-note-tag-manager__row:hover { background: var(--lake-bg-hover); }
+.quick-note-tag-manager__row.is-pinned .quick-note-tag-manager__name { font-weight: 600; }
+.quick-note-tag-manager__grip { display: flex; color: var(--lake-text-4); cursor: grab; }
+.quick-note-tag-manager__name { flex: 1 1 auto; min-width: 0; font-size: var(--lake-font-size-small); }
+.quick-note-tag-manager__rename { flex: 1 1 auto; min-width: 0; height: 26px; }
+.quick-note-tag-manager__count { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); font-variant-numeric: tabular-nums; }
+
+.quick-note-tag-manager__footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.quick-note-tag-manager__hint { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.quick-note-tag-manager__merge p { margin: 0 0 8px; color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+.quick-note-tag-manager__merge .qn-tag-merge-row { width: 100%; }
+
+/* 快捷筛选对话框（261024）：时间档 / 自定日期 / 类型 / 标签包含与排除 */
+.quick-note-filter-dialog { width: min(520px, calc(100vw - 48px)); }
+.quick-note-filter-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.quick-note-filter-dialog__head h3 { margin: 0; font-size: var(--lake-font-size-title); }
+.quick-note-filter-dialog__section { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 0.5px solid var(--lake-border-2); }
+.quick-note-filter-dialog__label { color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: 500; }
+.quick-note-filter-dialog__sublabel { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.quick-note-filter-dialog__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+/* chip 的排布由 .ln-chip 提供（261110 第二批）。 */
+.quick-note-filter-dialog__dates { display: flex; gap: 8px; }
+.quick-note-filter-dialog__dates .quick-note-date-input { flex: 1 1 0; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.quick-note-filter-dialog__dates .quick-note-date-input > span { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.quick-note-filter-dialog__empty { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.quick-note-filter-dialog__minus { color: var(--lake-text-3); }
+/* 「排除」chip 的选中红 = kit 的 .ln-chip--danger.is-selected（261110 第二批）。 */
+.quick-note-filter-dialog__footer { display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 0.5px solid var(--lake-border-2); }
+.quick-note-filter-dialog__hint { flex: 1 1 auto; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+
+/* 大列表只定位可见条目，正常小列表保持原间距；尺寸/位移由窗口器实时提供。 */
+.quick-notes-timeline.is-virtual { display: block; }
+.quick-notes-virtual-space { position: relative; flex: 0 0 auto; width: 100%; }
+.quick-notes-timeline:not(.is-virtual) > .quick-notes-virtual-space,
+.quick-notes-index:not(.is-virtual) > .quick-notes-virtual-space { display: contents; }
+.quick-notes-virtual-item { position: absolute; top: 0; left: 0; width: 100%; }

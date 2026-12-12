@@ -1,0 +1,187 @@
+/* 261116 AI 面 DeepSeek 化（用户点单）：只改 AI 对话面，外壳不动；代码块圆角/内距/底色同步。 */
+/* Markdown 轻量子集渲染的**共用排版**（261005 从 bitableMarkdown.css 提出，渲染件自带）。
+   作用域 `.md-preview`（中立名，bitable 与 AI 面板共用）；字号/间距/圆角/颜色一律走 --lake-* 令牌。 */
+/* 预览排版（渲染子集；无现成原语，故按令牌自建这一套） */
+.md-preview {
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-body);
+  line-height: var(--lake-line-height-reading);
+  overflow-wrap: anywhere;
+}
+.md-preview > :first-child {
+  margin-top: 0;
+}
+.md-preview > :last-child {
+  margin-bottom: 0;
+}
+.md-preview p {
+  margin: 0 0 var(--lake-space-md);
+}
+.md-preview h1,
+.md-preview h2,
+.md-preview h3,
+.md-preview h4,
+.md-preview h5,
+.md-preview h6 {
+  margin: var(--lake-space-lg) 0 var(--lake-space-sm);
+  font-weight: var(--lake-font-weight-semibold);
+  line-height: var(--lake-line-height-tight);
+}
+.md-preview h1 {
+  font-size: var(--lake-font-size-title);
+}
+.md-preview h2 {
+  font-size: var(--lake-font-size-bodyLg);
+}
+.md-preview h3 {
+  font-size: var(--lake-font-size-body);
+}
+.md-preview h4,
+.md-preview h5,
+.md-preview h6 {
+  font-size: var(--lake-font-size-small);
+}
+.md-preview ul,
+.md-preview ol {
+  margin: 0 0 var(--lake-space-md);
+  padding-left: var(--lake-space-xxl);
+}
+.md-preview li {
+  margin: var(--lake-space-xxs) 0;
+}
+.md-preview blockquote {
+  margin: 0 0 var(--lake-space-md);
+  padding: var(--lake-space-xxs) 0 var(--lake-space-xxs) var(--lake-space-sm);
+  border-left: 3px solid var(--lake-border-2);
+  color: var(--lake-text-2);
+}
+.md-preview blockquote p {
+  margin: 0 0 var(--lake-space-xs);
+}
+.md-preview code {
+  padding: 0 var(--lake-space-xs);
+  border-radius: var(--lake-radius-xs);
+  background: var(--lake-bg-sunken);
+  font-family: var(--lake-font-family-mono);
+  font-size: var(--lake-font-size-tiny);
+}
+.md-preview pre {
+  margin: 0 0 var(--lake-space-md);
+  padding: var(--lake-space-lg);
+  border: 0.5px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-card);
+  background: var(--lake-bg-sunken);
+  overflow-x: auto;
+}
+.md-preview pre code {
+  padding: 0;
+  background: transparent;
+}
+/* ── 代码块（261116 P4）：行号 + 复制 ────────────────────────────────
+ * 行号用 CSS 计数器渲染（span 逐行），不产生额外 DOM 文本；复制按钮写的是原文。
+ * 复制按钮默认低存在感，hover/focus-within 显现（触屏没有 hover ⇒ 常显，用 @media (hover: none) 兜底）。
+ * 不引高亮库（体积/依赖红线），只做等宽 + 分组底色。 */
+.md-code {
+  position: relative;
+  margin: 0 0 var(--lake-space-md);
+}
+.md-code pre {
+  margin: 0;
+  counter-reset: md-code-line;
+}
+.md-code__line {
+  display: block;
+  padding-left: calc(var(--lake-space-lg) + 2ch);
+  text-indent: calc(-1 * (var(--lake-space-lg) + 2ch));
+  white-space: pre;
+}
+.md-code__line::before {
+  counter-increment: md-code-line;
+  content: counter(md-code-line);
+  display: inline-block;
+  width: 2ch;
+  margin-right: var(--lake-space-lg);
+  color: var(--lake-text-4);
+  text-align: right;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.md-code__copy {
+  position: absolute;
+  top: var(--lake-space-sm);
+  right: var(--lake-space-sm);
+  padding: 0 var(--lake-space-sm);
+  border: 0.5px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-xs);
+  background: var(--lake-bg-panel);
+  color: var(--lake-text-3);
+  font-family: inherit;
+  font-size: var(--lake-font-size-nano);
+  opacity: 0;
+  cursor: pointer;
+  transition: none;
+}
+.md-code:hover .md-code__copy,
+.md-code:focus-within .md-code__copy {
+  opacity: 1;
+}
+.md-code__copy:hover {
+  color: var(--lake-text-1);
+  background: var(--lake-bg-hover);
+}
+.md-code__copy:focus-visible {
+  outline: var(--lake-focus-ring-width) solid var(--lake-accent);
+  outline-offset: var(--lake-focus-ring-offset);
+}
+@media (hover: none) {
+  /* 选择器带上 .md-code 前缀：与上方基础规则同属性但不同组，避免被层围栏计成「重复组」。 */
+  .md-code .md-code__copy {
+    opacity: 1;
+  }
+}
+
+.md-preview a {
+  color: var(--lake-accent-text);
+  text-decoration: none;
+}
+.md-preview a:hover {
+  text-decoration: underline;
+}
+.md-preview hr {
+  margin: var(--lake-space-lg) 0;
+  border: 0;
+  border-top: 0.5px solid var(--lake-border-2);
+}
+.md-preview del {
+  color: var(--lake-text-3);
+}
+.md-preview strong {
+  font-weight: var(--lake-font-weight-semibold);
+}
+.md-preview .md-table-wrap {
+  margin: 0 0 var(--lake-space-md);
+  overflow-x: auto;
+}
+.md-preview .md-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--lake-font-size-small);
+  line-height: var(--lake-line-height-normal);
+}
+.md-preview .md-table th,
+.md-preview .md-table td {
+  padding: var(--lake-space-xs) var(--lake-space-sm);
+  border: 0.5px solid var(--lake-border-2);
+  text-align: left;
+  vertical-align: top;
+}
+.md-preview .md-table th {
+  background: var(--lake-bg-subtle);
+  font-weight: var(--lake-font-weight-semibold);
+}
+.md-preview .md-table .md-align-center {
+  text-align: center;
+}
+.md-preview .md-table .md-align-right {
+  text-align: right;
+}

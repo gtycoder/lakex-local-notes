@@ -1,0 +1,26 @@
+@import "@dlient/lakex-doc-react/style.css" layer(legacy);
+@import "../../../styles/fonts/font-overrides.css" layer(mfeature);
+@import "./edit-surface-kernel.css" layer(mfeature);
+
+@layer mshell {
+  .mlln-editor-shell {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    background: var(--lake-bg-panel);
+  }
+  .mlln-editor-host {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+  .mlln-editor-loading {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    color: var(--lake-text-3);
+    font-size: var(--lake-font-size-small);
+  }
+}

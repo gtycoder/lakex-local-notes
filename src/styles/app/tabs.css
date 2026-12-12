@@ -1,0 +1,323 @@
+/* 基础层 · 页签与工具栏（.tab-* / .toolbar__item / .icon-button / .tabbar-*）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+.tab-bar {
+  align-items: center;
+  flex-shrink: 0;
+  -webkit-app-region: drag;
+}
+
+.tab-bar .tab-item,
+.tab-bar .tab-switcher-wrap,
+.tab-bar .tab-switcher {
+  -webkit-app-region: no-drag;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* 顶栏占满时不再收缩 tab（flex:0 0 auto 见下方「顶栏 tab 胶囊」一处设定）；
+     标题宽度上限**只在 .tab-title 定义一处**（见下），超长省略、悬停 title 看全名 */
+  white-space: nowrap;
+}
+
+.tab-item.active {
+  position: relative;
+  z-index: 1;
+}
+
+.tab-title {
+  /* 标题宽度上限 = **单处定义**（用户 261110 点单：多 tab 时长度收敛，取原 200px 档的 2/3 ⇒ 133px）。
+     窄窗再按 34vw 收（原 misc.css 窄窗副本已并入这里，取二者小值，不写第二份 max-width）；
+     超长省略，悬停 title 显示完整名称。 */
+  max-width: min(133px, 34vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 未保存标记：Tab 标签上的小圆点 */
+.tab-item .tab-pin {flex: none;}
+
+.tab-item .tab-custom-icon { flex: none; font-size: var(--lake-font-size-small); line-height: 1; }
+
+.tab-item.pinned .tab-close { display: none; }
+
+/* 远端删除标记：标签变灰 + 红色"已删除"徽标（正文保留，供复制/从回收站恢复） */
+
+.tab-item.deleted .tab-title { text-decoration: line-through; opacity: .72; }
+
+.tab-item.deleted.active { box-shadow: inset 0 -1px 0 var(--lake-status-error); }
+
+.tab-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+}
+
+.tab-close:hover { opacity: 1; }
+
+.tab-panels {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 1fr;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tab-panels { min-width: 0; max-width: 100%; grid-template-columns: minmax(0, 1fr); }
+
+/* ── 非活动标签的隐藏方式（261005 统一）──────────────────────────────────────
+ * 所有标签宿主**保留布局尺寸**地隐藏，不再用 display:none。三个实测理由：
+ *  ① 内核 fit-width 表格：display:none 把容器宽压成 0，切回来 0→N 被当成真实 resize，
+ *     重算列宽 + 重渲染整张表（实测 263 次 ResizeObserver / 1095 次 DOM 变动；改后 0/0）。
+ *  ② 画板：display:none 让 .viewport-container 塌成 0，浏览器把滚动位置钳掉 ⇒ 切回来跳回原处（260926 用户报）。
+ *  ③ 内核工具条自己用 visibility:visible 做显隐，会把继承的 hidden 顶掉 ⇒ 切走后按钮永久停留（260926 用户报）。
+ * 所以用 opacity + visibility **同时**：
+ *  - visibility:hidden 跳过绘制、并让子树退出无障碍树与 Tab 焦点（不需要额外 inert/aria-hidden）；
+ *  - opacity:0 兜住上面第 ③ 条——内核把子元素 visibility 顶回 visible 时，整组仍是全透明；
+ *  - 两者都**保留盒子与内部滚动位置**，且都给元素建了独立的绘制/包含上下文。
+ * ⚠️ 不要改回 content-visibility:hidden：实测「content-visibility:hidden + 宿主重叠在同一网格格
+ * （grid-area:1/1）」会把**活动**编辑器的绘制整个压掉（261005 用户实测：文档与多维表整片空白；
+ * 像素判据 ink 0.23% ↔ 1.61%，且 display:none / visibility / opacity / 去掉重叠 四种都能恢复）。
+ * 「哪个标签在显示」的唯一来源 = 宿主上的 data-active（见 features/editor/activeEditor.ts），
+ * 这里只按属性判断，不再依赖 display 造成的 0 尺寸。 */
+:is(.lake-editor-tab, .sheet-editor, .bitable-editor, .board-editor, .ink-pad--desktop):not([data-active="true"]):not([data-pane-visible="true"]),
+.board-editor--restoring {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* The tab strip is a window-level title bar. It must not inherit the
+   document column's x offset when the library is docked or previewed. */
+.tab-bar {
+  display: flex;
+  gap: 6px;
+  /* 垂直内距：标签要在**可见头区**里居中，而可见头区 = 顶栏 + 其下 4px 拼接缝
+     （顶栏透明、与缝同色 ⇒ 肉眼是一整块，缝也算在"顶栏"里）。
+     所以取 (顶栏 − 标签)/2 后把内容整体下移缝的一半(2px)：+2px / −2px ⇒ 上缝隙 = 下缝隙。
+     不减这 2px 时，下缝隙会比上缝隙多 4px（260923 用户报"标签没有真垂直居中、非常不协调"）。
+     左右内距：10px（mac 红绿灯让位由 .platform-mac .tab-bar 的 padding-left 单独给）。 */
+  padding: calc((var(--topbar-height) - var(--tab-item-height)) / 2 + 2px) 10px calc((var(--topbar-height) - var(--tab-item-height)) / 2 - 2px);
+}
+
+.platform-mac .tab-bar {
+  padding-left: 82px;
+  -webkit-app-region: drag;
+}
+
+.platform-native-titlebar .tab-bar {
+  padding-left: 10px;
+  -webkit-app-region: no-drag;
+}
+
+.platform-win .tab-bar {
+  /* win32 融合标题栏（261123 用户点单「顶部 2 层太臃肿」）：顶栏即标题栏——同 mac 的拖拽区；
+     左侧无红绿灯让位，右侧给原生窗口控制按钮（titleBarOverlay）让位 138px = 3 × 46 DIP（Win10/11 恒定、DPI 无关）。 */
+  padding-left: 10px;
+  padding-right: 138px;
+  -webkit-app-region: drag;
+}
+
+.tab-items {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  scrollbar-width: none;
+}
+
+.tab-items::-webkit-scrollbar { display: none; }
+
+/* ══ 标签项 / 标签切换器 · 共用作用域（260915 窄窗彻底统一 · 组 3/4）══
+ * 这一族原先也在下面的 `@media (min-width: 761px)` 里 ⇒ 761px 以下标签项掉回基础样式
+ * （边框/内边距/字号全变、切换器露出浏览器默认按钮框与灰底）＝宽→窄最显眼的几处跳变。
+ * 整族搬到共用作用域；窄窗块里对应的手抄副本同步删除。 */
+.tab-item {  /* 不收缩：每个标签按标题内容固有宽度展示，超长标题封顶省略 */
+  flex: 0 0 auto;
+  /* 标签盒**单一来源**（260923 从 compat.css 收编）：高度走独立令牌，与顶栏解耦 ——
+     顶栏收窄不再牵动标签；内距由 .tab-bar 按 (顶栏 − 标签)/2 派生，标签恒居中不被裁。 */
+  height: var(--tab-item-height);
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px;
+  /* 261104 用户点单：Tab 标题与目录栏同字号（14px），此前 tiny=12px 偏小 */
+  font-size: var(--lake-font-size-body);
+  transition: transform var(--lake-motion-press) var(--lake-ease-standard);
+}
+
+
+.tab-item:active { transform: scale(.98); }
+
+.tab-close { top: 50%; right: 4px; border-radius: 50%; }
+
+.tab-item.active .tab-close { opacity: .38; }
+
+.tab-close:hover { background: var(--lake-neutral-veil-2); }
+
+.tab-switcher-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  margin-left: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.tab-switcher {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0.5px solid transparent;
+  color: var(--lake-text-2);
+  background: var(--lake-veil-soft);
+  -webkit-app-region: no-drag;
+  transition: transform var(--lake-motion-press) var(--lake-ease-standard);
+}
+
+.tab-switcher:hover,
+.tab-switcher.open { color: var(--lake-accent); border-color: var(--lake-accent-tint); background: var(--lake-veil-open); }
+
+.tab-switcher:active { transform: scale(.94); }
+
+.tab-switcher:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent-tint); outline-offset: 2px; }
+
+.tab-switcher-menu {
+  /* portal 渲染到 document.body，脱离 .tab-bar（sticky+z-index:200）层叠上下文；
+     层序由 overlay.css 的 .ln-overlay-surface 统一给出（--lake-z-overlay-menu），
+     恒高于大纲 rail（--lake-z-outline）。这里只留定位。 */
+  position: fixed;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  width: min(200px, calc(100vw - 24px));
+  max-height: min(470px, calc(100vh - var(--topbar-height) - 24px));
+  transform-origin: top right;
+}
+
+.tab-switcher-resize {
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  touch-action: none;
+  -webkit-app-region: no-drag;
+}
+
+.tab-switcher-resize::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 40px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-neutral-veil-3);
+  opacity: 0;
+
+}
+
+.tab-switcher-menu:hover .tab-switcher-resize::after,
+.tab-switcher-resize:hover::after { opacity: 1; }
+
+.tab-switcher-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 7px 5px;
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+}
+
+.tab-switcher-heading span { color: var(--lake-text-4); font-variant-numeric: tabular-nums; }
+
+.tab-switcher-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.tab-switcher-item {  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* P5-i：原 `.tab-switcher-item.active { background: rgba(59,91,219,.11) }` 与
+ * `:hover { rgba(59,91,219,.08) }` 两条**旧品牌色字面量**已删 —— 菜单项态单一来源
+ * = src/styles/chrome.css（hover = --lake-bg-hover / 选中 = --lake-accent-tint）。 */
+
+.tab-switcher-select,
+.tab-switcher-close {
+  border: 0;
+  background: transparent;
+  color: var(--lake-text-3);
+  -webkit-app-region: no-drag;
+}
+
+.tab-switcher-select {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: 7px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 6px;
+  text-align: left;
+}
+
+.tab-switcher-select:hover { color: var(--lake-text-1); }
+
+.tab-switcher-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 18px;
+  width: 18px;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-bodyLg);
+  line-height: 1;
+}
+
+.tab-switcher-status {
+  width: 7px;
+  color: var(--lake-status-pending);
+  font-size: var(--lake-font-size-nano);
+  line-height: 1;
+}
+
+/* .tab-switcher-title：截断走 kit 的 .ln-ellipsis（JSX 已挂） */
+
+.tab-switcher-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  margin-right: 3px;
+  border-radius: var(--lake-radius-sm);
+  opacity: 0;
+}
+
+.tab-switcher-item:hover .tab-switcher-close,
+.tab-switcher-close:focus-visible { opacity: .7; }
+
+.tab-switcher-close:hover { color: var(--lake-status-error); background: var(--lake-status-error-soft); opacity: 1; }
+
+/* ===== 2026-08-06 标签拖拽排序动效 ===== */
+.tab-item { cursor: default; }
+
+.tab-item.dragging {
+  cursor: grabbing;
+  background: var(--lake-bg-panel);
+  box-shadow: 0 2px 6px var(--lake-shadow-color-7), 0 8px 22px var(--lake-shadow-color-6);
+  transform: scale(1.03);
+  z-index: 5;
+  position: relative;
+}

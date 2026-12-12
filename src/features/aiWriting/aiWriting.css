@@ -1,0 +1,233 @@
+/**
+ * 261116 AI 面 DeepSeek 化（用户点单）：只改 AI 对话面，外壳不动。
+ * AI 写作空间（桌面，v1）。作用域 = .aiw（整页两栏；不进 .app-shell 其它空间的样式）。
+ *
+ * 261110 风格统一：按钮 / 图标钮 / 行 / 菜单项 / 表单行 / 标签 一律复用 kit 的 ln-* 原语，
+ * 这里只写本页特有的**布局**与独有语义件（历史分组 / 输入卡容器 / 思考块 / 气泡 / 门禁页）。
+ * 颜色 / 字号 / 圆角 / 间距 / 动效仍走 --lake-* 令牌。
+ * 层序：入口以 layer(feature) 引入（见 styles/index.css）。
+ */
+
+/* .workspace-view 是 display:contents ⇒ .aiw 是 app-shell 的**网格子项**：
+   必须跨满所有列（原来 grid 时是 grid-column: 1 / -1，改 flex 后漏了它 ⇒ 布局塌到第一列）。 */
+.aiw { grid-column: 1 / -1; display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--lake-bg-panel); }
+
+/* ---------------- 左栏 ---------------- */
+/* ⚠️ min-width: 0 必需：flex 项默认 min-width:auto = 内容最小宽，历史标题会把左栏撑到 ~342px，
+   于是 `flex-basis: var(--split-left)` 被顶住 ⇒ 拖拽 clamp 生效但视觉上"完全缩不小"（261110 现场）。 */
+.aiw-side { display: flex; flex: 0 0 var(--split-left, 288px); flex-direction: column; min-width: 0; overflow: hidden; min-height: 0; padding: var(--lake-space-xl) var(--lake-space-lg) var(--lake-space-lg); border-right: 0.5px solid var(--lake-border-2); background: var(--lake-bg-subtle); font-size: var(--lake-font-size-body); }
+/* 261110 用户定稿：左栏字号统一 14px。**不覆盖 kit 原语**（跨所有权门禁 = 0）：
+   行标题/搜索字段各自用自己的类设字号（feature 层压 kit 层），原语本身不动。 */
+/* 搜索行：与「新对话」同宽；气泡/行全部复用原语，这里只给外边距。 */
+.aiw-search { margin: 0 var(--lake-space-sm) var(--lake-space-sm); }
+/* 搜索字段 14px（自己的类；不改 kit 的 .ln-input__field）。 */
+.aiw-search__field { font-size: var(--lake-font-size-body); }
+/* 置顶行标题前的图钉（纯标记，不参与命中）。 */
+.aiw-hist__pin { flex: none; color: var(--lake-text-4); }
+.aiw-side__head { padding: 0 var(--lake-space-sm) var(--lake-space-md); }
+.aiw-side__title { margin: 0; font-size: var(--lake-font-size-title); font-weight: var(--lake-font-weight-semibold); color: var(--lake-text-1); line-height: var(--lake-line-height-tight); }
+/* 新对话 = **重点按钮**（ln-btn ln-btn--primary，261110 用户点单），这里只留「铺满左栏 + 内容居中 + 外边距」布局。 */
+.aiw-new { align-self: stretch; justify-content: center; margin: 0 var(--lake-space-sm) var(--lake-space-md); }
+.aiw-side__history-head { display: flex; align-items: center; gap: var(--lake-space-xs); padding: var(--lake-space-sm) var(--lake-space-sm) var(--lake-space-xs); color: var(--lake-text-3); }
+.aiw-side__history-title { font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); }
+.aiw-hist { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 var(--lake-space-xxs) var(--lake-space-lg); }
+.aiw-hist__empty { margin: var(--lake-space-sm) 0 0; padding: 0 var(--lake-space-sm); color: var(--lake-text-4); font-size: var(--lake-font-size-body); }
+.aiw-hist__group { margin-top: var(--lake-space-sm); }
+.aiw-hist__label { margin: var(--lake-space-xs) 0 var(--lake-space-xxs); padding: 0 var(--lake-space-sm); color: var(--lake-text-4); font-size: var(--lake-font-size-body); }
+/* 历史行 = .ln-row（选中/悬停/行尾动作 = 原语给，行尾「…」= .ln-iconbtn--compact + .ln-row__actions 的悬停显形）。
+   这里只剩「编辑态内距」与「标题按钮复位 + 吃掉剩余宽度」。 */
+.aiw-hist__item--editing { padding: 0 var(--lake-space-xxs); }
+/* 行主区 = kit 的 .ln-row__main（261110）：这里只保留行内图标间距与 14px 字号。 */
+.aiw-hist__title { flex-direction: row; align-items: center; gap: var(--lake-space-xxs); font-size: var(--lake-font-size-body); }
+.aiw-hist__input { width: 100%; }
+
+/* 行内确认气泡（删除） */
+.aiw-confirm { display: flex; flex-direction: column; gap: var(--lake-space-sm); padding: var(--lake-space-sm) var(--lake-space-md); }
+.aiw-confirm__text { margin: 0; color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+.aiw-confirm__actions { display: flex; justify-content: flex-end; gap: var(--lake-space-sm); }
+
+/* ---------------- 主区 ---------------- */
+/* flex 容器里主区必须自己吃掉剩余宽度（grid 时代是自动的）。 */
+.aiw-main { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; }
+.aiw-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.aiw-banner { margin: var(--lake-space-md) auto 0; width: min(900px, calc(100% - 48px)); padding: var(--lake-space-sm) var(--lake-space-md); border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); background: var(--lake-bg-block); color: var(--lake-text-2); font-size: var(--lake-font-size-body); }
+
+/* 空态 */
+.aiw-empty { display: flex; flex-direction: column; align-items: center; padding: 96px var(--lake-space-xxl) var(--lake-space-huge); }
+.aiw-mode { margin-bottom: var(--lake-space-xxl); }
+.aiw-empty__title { margin: 0 0 var(--lake-space-xxl); font-size: var(--lake-font-size-h1); font-weight: var(--lake-font-weight-semibold); color: var(--lake-text-1); line-height: var(--lake-line-height-tight); text-align: center; }
+.aiw-suggest { width: min(900px, 100%); margin-top: var(--lake-space-xl); }
+.aiw-suggest__label { margin: 0 0 var(--lake-space-md); color: var(--lake-text-3); font-size: var(--lake-font-size-body); }
+.aiw-suggest__chips { display: flex; flex-wrap: wrap; gap: var(--lake-space-md); }
+/* 空态建议 = L3 次级描边档（可点的建议，要看得出来能点；形状改成胶囊）。
+   261111 用户点单：这里再**厚一点** —— 高度取「标准档 + 4」= 31（比 compact 26 高一档，但不再另立全局档位；
+   只作用于空态建议 chip，属于该屏排版，不动按钮原语的两档口径）。 */
+.aiw-suggest__chip { height: calc(var(--lake-ctl-h) + 4px); border-radius: var(--lake-radius-pill); padding: 0 var(--lake-space-lg); }
+
+/* 会话流 */
+.aiw-thread { display: flex; flex-direction: column; gap: var(--lake-space-xxl); width: min(var(--lake-chat-thread-max), calc(100% - (var(--lake-space-huge) * 2))); margin: 0 auto; padding: var(--lake-space-xxl) 0 var(--lake-space-huge); }
+.aiw-msg { display: flex; }
+.aiw-msg--user { justify-content: flex-end; }
+.aiw-bubble { max-width: var(--lake-chat-bubble-max); padding: calc(var(--lake-space-sm) + var(--lake-space-xs)) var(--lake-space-xl); border-radius: var(--lake-chat-radius-bubble); background: var(--lake-bg-block); color: var(--lake-text-1); font-size: var(--lake-font-size-body); line-height: var(--lake-line-height-chat); white-space: pre-wrap; overflow-wrap: anywhere; }
+.aiw-msg--assistant { gap: var(--lake-space-md); align-items: flex-start; }
+.aiw-avatar { flex: none; display: grid; place-items: center; width: var(--lake-chat-avatar); height: var(--lake-chat-avatar); margin-top: var(--lake-space-xxs); border-radius: 50%; background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+.aiw-msg__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: var(--lake-space-md); }
+.aiw-answer .md-preview { line-height: var(--lake-line-height-chat); }
+.aiw-think { padding: var(--lake-space-sm) var(--lake-space-md); border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-card); background: var(--lake-bg-block); }
+.aiw-think__label { display: flex; align-items: center; gap: var(--lake-space-xs); margin: 0; color: var(--lake-text-3); font-size: var(--lake-font-size-body); }
+/* 折叠行 = 原语 ghost+compact（261110）：只保留紧凑内距与箭头旋转，其余视觉走 ln-btn。 */
+.aiw-think__toggle { padding: 0 2px; justify-content: flex-start; }
+.aiw-think__chevron { flex: none; color: var(--lake-text-4); }
+.aiw-think__chevron.is-open { transform: rotate(90deg); }
+.aiw-think__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lake-accent); }
+.aiw-think__body { max-height: 240px; overflow-y: auto; margin-top: var(--lake-space-xs); color: var(--lake-text-2); font-size: var(--lake-font-size-body); }
+.aiw-think__body .md-preview { font-size: var(--lake-font-size-body); color: var(--lake-text-2); }
+.aiw-answer { position: relative; color: var(--lake-text-1); }
+/* 内核还没出内容时：viewer 绝对定位且不可见（照常布局/测量，但不占位、不与兜底 Markdown 双份可见）。 */
+.aiw-answer--pending .aiw-answer-viewer { position: absolute; inset: 0 auto auto 0; width: 100%; visibility: hidden; pointer-events: none; }
+.aiw-msg__note { margin: 0; color: var(--lake-text-4); font-size: var(--lake-font-size-body); }
+.aiw-msg__error { margin: 0; color: var(--lake-status-error, var(--lake-text-1)); font-size: var(--lake-font-size-body); }
+/* 操作条：按钮本身已是 ln-btn / ln-iconbtn，这里只剩排布与分隔线。 */
+.aiw-actions { display: flex; align-items: center; gap: var(--lake-space-sm); opacity: 0; }
+.aiw-msg--assistant:hover .aiw-actions, .aiw-msg--assistant:focus-within .aiw-actions { opacity: 1; }
+@media (hover: none) { .aiw-msg--assistant .aiw-actions { opacity: 1; } }
+.aiw-actions__sep { width: 0.5px; height: 16px; margin: 0 var(--lake-space-xxs); background: var(--lake-border-2); }
+.aiw-actions__btn { gap: var(--lake-space-xs); }
+/* 「复制为 Lake」的图标 = lake 四个字母（与文档 AI 弹窗 .ai-dialog__lake-badge 同一口径；
+   本页自有类，不复用 .ai-dialog__*，两处懒 chunk 互不依赖）。 */
+.aiw-lake-badge { font-size: var(--lake-font-size-nano); font-weight: var(--lake-font-weight-semibold); letter-spacing: .1px; }
+
+/* 底部输入区（会话态固定底） */
+.aiw-dock { flex: none; padding: 0 var(--lake-space-xxl) var(--lake-space-lg); }
+.aiw-dock .aiw-composer, .aiw-empty .aiw-composer { width: min(var(--lake-chat-thread-max), 100%); margin: 0 auto; }
+
+/* ---------------- 输入卡（261116 chat-demo 定稿；与 AI 助手**有意不同**） ---------------- */
+/* 一张大输入卡：上方无边框输入 + 底部一行控制。AI 写作 = 纯对话大卡（radius 24 / min 96），
+   对齐 AI 助手紧凑卡（radius-md 10 / max 120）的**结构**，但尺寸不合并（261116 用户裁决）。
+   共同令牌：--lake-shadow-card / 0.5px 边 / --lake-disabled-opacity / field-sizing。 */
+.aiw-composer { position: relative; padding: var(--lake-space-lg) var(--lake-space-xl) var(--lake-space-md); border: 0.5px solid var(--lake-ctl-border); border-radius: var(--lake-chat-radius-composer); background: var(--lake-bg-panel); box-shadow: var(--lake-shadow-card); }
+.aiw-composer:focus-within { border-color: var(--lake-accent); box-shadow: 0 0 0 var(--lake-focus-ring-width) var(--lake-focus-halo), var(--lake-shadow-card); }
+.aiw-composer__chips { display: flex; flex-wrap: wrap; gap: var(--lake-space-xs); padding: 0 0 var(--lake-space-sm); }
+/* chip = .ln-tag（标签原语），关闭钮 = .ln-iconbtn--compact；这里只留「不吃满整行」与 16px 视觉盒。 */
+.aiw-chip { max-width: 340px; }
+.aiw-chip__close { flex: none; position: relative; width: 16px; height: 16px; }
+/* 自增高走 field-sizing: content（不再 JS 量 scrollHeight）；**min 96px** = 纯对话区明显更大
+   （261116 用户裁决：AI 写作=纯对话，要比 AI 助手的紧凑卡大；AI 助手 textarea 上限 120，两端不合并）。 */
+.aiw-composer__input { display: block; width: 100%; min-height: 96px; max-height: 240px; padding: var(--lake-space-xs) 0; border: 0; background: transparent; color: var(--lake-text-1); font-family: var(--lake-font-family); font-size: var(--lake-font-size-body); line-height: 1.55; resize: none; field-sizing: content; outline: none; }
+.aiw-composer__input::placeholder { color: var(--lake-text-4); }
+/* 容器已有 focus-within 的主色边 + 柔光环；输入框自身不再叠一圈 outline。 */
+.aiw-composer__input:focus-visible { outline: none; }
+.aiw-composer__bar { display: flex; align-items: center; justify-content: space-between; gap: var(--lake-space-sm); }
+.aiw-composer__tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--lake-space-xs); min-width: 0; }
+/* 药丸（深度思考 / 提示词 / 请选择文档）= kit 原语 .ln-pill（261116 收口：三态/hover/focus/disabled
+   全部由 kit 提供，本文件不再自养一套；这里只保留底部一行的排布）。 */
+/* 添加附件（261116 Phase 1 接线）：32px 圆形命中格 + 纸夹图标；有附件时主色底提示「本轮的图」。 */
+.aiw-attach { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--lake-radius-pill); background: transparent; color: var(--lake-text-3); cursor: pointer; }
+.aiw-attach:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-text-1); }
+.aiw-attach:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.aiw-attach.is-on { background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+.aiw-attach:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+/* 附件 chips = 缩略图 + 名称 + 单删（与提示词/文档 chip 同一行，但视觉上是「图」而不是标签）。 */
+.aiw-attach-chip { display: flex; align-items: center; gap: var(--lake-space-xs); max-width: 200px; padding: 2px var(--lake-space-sm) 2px 2px; border: 0.5px solid var(--lake-ctl-border); border-radius: var(--lake-radius-pill); background: var(--lake-bg-block); }
+.aiw-attach-chip__thumb { flex: none; width: 24px; height: 24px; border-radius: var(--lake-radius-pill); object-fit: cover; }
+/* 已选图片可点开大图：按钮只做语义，视觉仍是缩略图本身（262116 用户点单）。 */
+.aiw-attach-chip__preview { flex: none; display: inline-flex; padding: 0; border: 0; background: transparent; border-radius: var(--lake-radius-pill); cursor: zoom-in; }
+.aiw-attach-chip__kind { flex: none; }
+.aiw-attach-chip__doc { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+.aiw-attach-chip__name { min-width: 0; color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+.aiw-attach-chip__size { flex: none; color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+.aiw-attach-chip__remove { flex: none; position: relative; width: 16px; height: 16px; }
+/* 261116 P2-1：视觉仍是 16px 图标钮，命中区扩到 24×24（::before 透明覆盖；不改变 chip 高度/观感）。
+   16px 低于 WCAG 2.5.8 的 24×24 最小目标；删除/关闭是 chip 上唯一操作，必须可稳定命中。 */
+.aiw-chip__close::before,
+.aiw-attach-chip__remove::before { content: ""; position: absolute; inset: -4px; }
+/* 对话写作的附件来源菜单（文档资产图片 / 本机文件）——条目本身走 .ln-row。 */
+.aiw-attach-menu { padding: var(--lake-space-xs); }
+.aiw-attach-menu__item { width: 100%; }
+/* 历史气泡里的本机文件 = 文件名 chip（渲染层没有字节，不画缩略图）。 */
+.aiw-bubble-file { display: inline-flex; align-items: center; gap: var(--lake-space-xs); max-width: 240px; padding: 2px var(--lake-space-sm); border: 0.5px solid var(--lake-ctl-border); border-radius: var(--lake-radius-pill); background: var(--lake-bg-block); color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+.aiw-bubble-file__size { flex: none; color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+/* 历史消息里的随发图片（只读）：气泡下方一排缩略图；文件被清理后由浏览器显示破图，不加空占位。 */
+.aiw-user-block { display: flex; flex-direction: column; align-items: flex-end; gap: var(--lake-space-xs); max-width: var(--lake-chat-bubble-max); }
+.aiw-user-block .aiw-bubble { max-width: 100%; }
+.aiw-bubble-attach { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--lake-space-xs); }
+.aiw-bubble-attach__img { width: 72px; height: 72px; border-radius: var(--lake-radius-card); object-fit: cover; background: var(--lake-bg-block); }
+/* 历史轮缩略图同样可点开大图（与输入卡 chips 同一交互语义）。 */
+.aiw-bubble-attach__preview { display: inline-flex; padding: 0; border: 0; background: transparent; cursor: zoom-in; }
+/* 选图器（Popover 表面）：标题 + 按文档分组的网格 + 底栏。 */
+.aiw-pick { width: 520px; max-width: min(520px, calc(100vw - 24px)); }
+.aiw-pick__head { display: flex; align-items: center; justify-content: space-between; gap: var(--lake-space-sm); padding: var(--lake-space-sm) var(--lake-space-md); border-bottom: 0.5px solid var(--lake-border-2); }
+.aiw-pick__title { display: inline-flex; align-items: center; gap: var(--lake-space-xs); color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); }
+.aiw-pick__body { max-height: min(420px, 60vh); overflow-y: auto; padding: var(--lake-space-sm) var(--lake-space-md); }
+.aiw-pick__empty, .aiw-pick__hint { margin: var(--lake-space-lg) 0; color: var(--lake-text-3); font-size: var(--lake-font-size-small); text-align: center; }
+.aiw-pick__hint { margin: var(--lake-space-sm) 0 0; font-size: var(--lake-font-size-tiny); }
+.aiw-pick__group + .aiw-pick__group { margin-top: var(--lake-space-md); }
+.aiw-pick__group-title { margin: 0 0 var(--lake-space-xs); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.aiw-pick__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--lake-space-xs); }
+.aiw-pick__cell { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0.5px solid transparent; border-radius: var(--lake-radius-card); background: var(--lake-bg-block); overflow: hidden; cursor: pointer; }
+.aiw-pick__cell:hover:not(:disabled) { border-color: var(--lake-border-1); }
+.aiw-pick__cell.is-on { border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.aiw-pick__cell.is-already, .aiw-pick__cell:disabled { cursor: default; opacity: var(--lake-disabled-opacity); }
+.aiw-pick__thumb { width: 100%; height: 100%; object-fit: cover; }
+.aiw-pick__badge { position: absolute; inset: auto 0 0 0; padding: 2px 0; background: var(--lake-bg-panel); color: var(--lake-text-3); font-size: var(--lake-font-size-nano); text-align: center; }
+.aiw-pick__foot { display: flex; align-items: center; justify-content: space-between; gap: var(--lake-space-sm); padding: var(--lake-space-sm) var(--lake-space-md); border-top: 0.5px solid var(--lake-border-2); }
+.aiw-pick__meta { color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.aiw-pick__meta.is-warn { color: var(--lake-status-error); }
+.aiw-composer__send { display: flex; align-items: center; gap: var(--lake-space-xs); flex: 0 0 auto; }
+/* 发送/停止 = kit 原语 .ln-send-circle（261116 P1-2 收单一来源）；本文件不再保留实现。
+   kit 用别名同时命中 .aiw-send-circle / .aiw-send-circle--stop，TSX 批次后删别名即可。 */
+
+/* ---------------- 提示词库 ---------------- */
+/* 菜单行列表（与全仓菜单同一身份）：每项 = .ln-menu__item，左侧图标 + 两行文本。 */
+/* 提示词库（261111 用户点单：条目太紧凑）——
+   · 每条**加厚**：上下内距 0 → 8（条目高度由两行文字撑开 ≈ 46，不再贴着 27 的兜底线）；
+   · 条目之间**留间隔**：菜单容器 gap 4（原先条条紧挨，视觉上像一整块）。
+   只作用于这个气泡（feature 层），不动 .ln-menu__item 这个全仓共用原语。 */
+.aiw-prompts { gap: var(--lake-space-xs); }
+.aiw-prompts__item { padding: 8px; }
+.aiw-prompts__body { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--lake-space-xs); min-width: 0; }
+.aiw-prompts__title { color: var(--lake-text-1); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-medium); }
+.aiw-prompts__desc { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+
+/* ---------------- 文档选择 ---------------- */
+/* 两列布局（用户 261111 点单）：左 = 快捷组 + 笔记本列表（**布局稳定**）；右 = 当前笔记本的文档。
+   表面自身不滚动，两列各自滚动 ⇒ 展开文档只多出一列，不把左边的行挤走。 */
+.aiw-picker { display: flex; flex-direction: row; align-items: stretch; min-width: 320px; max-height: 460px; overflow: hidden; padding: var(--lake-space-xs); }
+.aiw-picker__list { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; overflow-y: auto; }
+.aiw-picker__side { display: flex; flex: 0 0 224px; flex-direction: column; min-width: 0; min-height: 0; margin-left: var(--lake-space-xs); padding-left: var(--lake-space-sm); border-left: 0.5px solid var(--lake-border-1); overflow-y: auto; }
+.aiw-picker__side-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--lake-space-sm); padding: var(--lake-space-sm) var(--lake-space-sm) var(--lake-space-xs); }
+.aiw-picker__side-title { min-width: 0; color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+.aiw-picker__label { margin: var(--lake-space-xs) 0 var(--lake-space-xxs); padding: 0 var(--lake-space-sm); color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-medium); }
+/* 行 = .ln-row（展开态 = .is-selected）；行需要铺满气泡宽度，文本省略交给 .ln-ellipsis。 */
+.aiw-picker__row { width: 100%; }
+.aiw-picker__text { flex: 1 1 auto; }
+.aiw-picker__count { color: var(--lake-text-4); font-size: var(--lake-font-size-micro); }
+/* 笔记本行 = 行首勾选框 + 行按钮（用户 261111：整本勾选、多本同时选；勾 / 半选 / 不勾三态）。 */
+.aiw-picker__grouprow { display: flex; align-items: center; gap: var(--lake-space-sm); }
+.aiw-picker__grouprow .aiw-picker__row { flex: 1 1 auto; min-width: 0; }
+.aiw-picker__check { flex: 0 0 auto; margin: 0; accent-color: var(--lake-accent); }
+/* 文档列在右侧容器里，左右内距由 side 负责，这里只留纵向留白（旧的内联缩进已不再需要）。 */
+.aiw-picker__docs { padding: var(--lake-space-xxs) 0 var(--lake-space-xs); }
+.aiw-picker__empty { margin: var(--lake-space-xxs) 0; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }
+
+/* ---------------- 门禁（未开启 / 未配置 AI） ---------------- */
+.aiw-gate { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--lake-space-md); height: 100%; padding: var(--lake-space-huge); text-align: center; }
+.aiw-gate__icon { color: var(--lake-text-3); }
+.aiw-gate__title { margin: 0; color: var(--lake-text-1); font-size: var(--lake-font-size-title); font-weight: var(--lake-font-weight-semibold); }
+.aiw-gate__desc { margin: 0; max-width: 420px; color: var(--lake-text-3); font-size: var(--lake-font-size-body); line-height: var(--lake-line-height-normal); }
+
+/* ---------------- 保存小记弹窗 ---------------- */
+/* 261110 用户定稿：浮动窗（useFloatingDialog：标题栏可拖、8 向缩放、尺寸设备本地记忆），内容区走 ln-* 原语。
+ * 261112 task-91：「生成文档」弹窗已提升为桌面共享实现（components/app/PublishDocDialog，AI 写作与日记
+ * 「转为文档」共用）⇒ 它的样式在 styles/app/dialogs.css 的 .publish-doc*，这里只留小记弹窗自己的。 */
+.aiw-quicknote__error { margin: 0; color: var(--lake-status-error, var(--lake-text-1)); font-size: var(--lake-font-size-body); }
+/* 小记正文吃满窗体高度（浮动窗可缩放 ⇒ textarea 自身不再手动 resize）。 */
+.aiw-quicknote__body { display: flex; flex-direction: column; gap: var(--lake-space-md); height: 100%; min-height: 0; }
+/* 正文预览（261110 用户点单）：用内核只读视图渲染，滚动交给这个盒子；内距与文档正文一致。 */
+.aiw-quicknote__preview { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--lake-space-md) var(--lake-space-lg); }
+.aiw-quicknote__preview .aiw-answer-viewer { min-height: 0; }
+/* 左栏可拖（SplitPane）：分隔条视觉/命中带由 kit 的 .ln-split-handle 提供，
+   但它的 ::before 是绝对定位的 10px 命中带 ⇒ 必须给**定位类**一个 position:relative 锚点（零宽 flex 项原地不占位）。
+   261110 教训：上一轮按「零引用」把它删了 ⇒ 命中带落到初始包含块（视口左侧），鼠标完全抓不到；别再删。 */
+.aiw-handle { position: relative; flex: 0 0 0; width: 0; }
+.aiw.is-resizing { user-select: none; }

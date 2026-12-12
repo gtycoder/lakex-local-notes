@@ -1,0 +1,30 @@
+diff --git a/node_modules/@univerjs/ui/lib/es/index.js b/node_modules/@univerjs/ui/lib/es/index.js
+index fbb918c..dc31694 100644
+--- a/node_modules/@univerjs/ui/lib/es/index.js
++++ b/node_modules/@univerjs/ui/lib/es/index.js
+@@ -25984,9 +25984,11 @@ function DesktopWorkbenchContent(props) {
+ 	const direction = useObservable(localeService.direction$, localeService.getDirection());
+ 	const portalContainer = useMemo(() => document.createElement("div"), []);
+ 	useEffect(() => {
++		portalContainer.setAttribute("data-lake-univer-floating", "");
++		portalContainer.setAttribute("data-lake-owner", mountContainer.id || "");
+ 		document.body.appendChild(portalContainer);
+ 		return () => {
+-			document.body.removeChild(portalContainer);
++			portalContainer.remove();
+ 		};
+ 	}, [mountContainer, portalContainer]);
+ 	useEffect(() => {
+@@ -28030,9 +28032,11 @@ function MobileWorkbench(props) {
+ 		};
+ 	}, [themeService.currentTheme$, themeSwitcherService]);
+ 	useEffect(() => {
++		portalContainer.setAttribute("data-lake-univer-floating", "");
++		portalContainer.setAttribute("data-lake-owner", mountContainer.id || "");
+ 		document.body.appendChild(portalContainer);
+ 		return () => {
+-			document.body.removeChild(portalContainer);
++			portalContainer.remove();
+ 		};
+ 	}, [mountContainer, portalContainer]);
+ 	useEffect(() => {

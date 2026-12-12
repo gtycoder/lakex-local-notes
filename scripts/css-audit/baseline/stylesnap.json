@@ -1,0 +1,172 @@
+{
+ "states": {
+  "plain:1315:light": {
+   "n": 2523,
+   "hash": "qhij6n"
+  },
+  "plain:760:light": {
+   "n": 2487,
+   "hash": "12bvzbw"
+  },
+  "plain:1315:dark": {
+   "n": 2523,
+   "hash": "1jbxvuw"
+  },
+  "plain:760:dark": {
+   "n": 2487,
+   "hash": "13vak6z"
+  },
+  "drag:1315:light": {
+   "n": 2525,
+   "hash": "1gark5l"
+  },
+  "drag:1315:dark": {
+   "n": 2525,
+   "hash": "rkeuj0"
+  },
+  "outline-docked:760:light": {
+   "n": 2487,
+   "hash": "12bvzbw"
+  },
+  "hover-row:1315:light": {
+   "n": 2523,
+   "hash": "3n886h"
+  },
+  "hover-tab:1315:light": {
+   "n": 2523,
+   "hash": "1rgxgki"
+  },
+  "hover-rail:760:light": {
+   "n": 2487,
+   "hash": "1hwnqk2"
+  },
+  "menus:1315:light": {
+   "n": 2607,
+   "hash": "i9ojvv"
+  },
+  "note-info:1315:light": {
+   "n": 2597,
+   "hash": "41dg0l"
+  },
+  "search:1315:light": {
+   "n": 2547,
+   "hash": "4tjgyw"
+  },
+  "settings:1315:light": {
+   "n": 2643,
+   "hash": "wfec9u"
+  },
+  "settings-editor:1315:light": {
+   "n": 2758,
+   "hash": "1xapzce"
+  },
+  "settings-data:1315:light": {
+   "n": 2758,
+   "hash": "1xapzce"
+  },
+  "settings-trash:1315:light": {
+   "n": 2758,
+   "hash": "1xapzce"
+  },
+  "resources:1315:light": {
+   "n": 2561,
+   "hash": "1w92fsp"
+  },
+  "settings-about:1315:light": {
+   "n": 2820,
+   "hash": "1ee04jd"
+  },
+  "search-empty:1315:light": {
+   "n": 2547,
+   "hash": "4tjgyw"
+  },
+  "focus-create:1315:light": {
+   "n": 2528,
+   "hash": "twx9t8"
+  },
+  "hover-card:1315:light": {
+   "n": 2523,
+   "hash": "qhij6n"
+  },
+  "outline-open:1315:light": {
+   "n": 2530,
+   "hash": "td4cwc"
+  },
+  "quicknotes:1315:light": {
+   "n": 2523,
+   "hash": "qhij6n"
+  },
+  "plain:560:light": {
+   "n": 2451,
+   "hash": "6hx4ie"
+  },
+  "plain:560:dark": {
+   "n": 2451,
+   "hash": "rsxj19"
+  },
+  "settings:1315:dark": {
+   "n": 2758,
+   "hash": "1lec14r"
+  },
+  "plain:1315:warm": {
+   "n": 2523,
+   "hash": "s0km7f"
+  },
+  "plain:560:warm": {
+   "n": 2451,
+   "hash": "46z4kj"
+  },
+  "hover-row:1315:warm": {
+   "n": 2523,
+   "hash": "5vbde5"
+  },
+  "menus:1315:warm": {
+   "n": 2607,
+   "hash": "xwvf3x"
+  },
+  "search:1315:warm": {
+   "n": 2547,
+   "hash": "1uojv8"
+  },
+  "settings:1315:warm": {
+   "n": 2758,
+   "hash": "1l4n6qw"
+  },
+  "quicknotes:1315:warm": {
+   "n": 2523,
+   "hash": "s0km7f"
+  },
+  "outline-open:1315:warm": {
+   "n": 2530,
+   "hash": "c96nga"
+  },
+  "rm:1315:light": {
+   "n": 2523,
+   "hash": "jx7ya1"
+  },
+  "rm:1315:dark": {
+   "n": 2523,
+   "hash": "c4zydj"
+  },
+  "rm:760:light": {
+   "n": 2487,
+   "hash": "53mqkz"
+  },
+  "rm-quicknotes:1315:light": {
+   "n": 2523,
+   "hash": "jx7ya1"
+  },
+  "rt:1315:light": {
+   "n": 2523,
+   "hash": "qhij6n"
+  },
+  "board:1315:light": {
+   "n": 2581,
+   "hash": "17b72z3"
+  },
+  "board:1315:dark": {
+   "n": 2581,
+   "hash": "1289x7x"
+  }
+ }
+}

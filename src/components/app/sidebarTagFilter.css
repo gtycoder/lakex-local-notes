@@ -1,0 +1,32 @@
+/*
+ * 侧栏目录筛选浮层里的「标签」段（261105 P1 三修：并入原 Filter，不再有独立标签图标）。
+ * chips 走 kit 的 .ln-chip（261110 第二批从 .quick-note-tag 上收；同语义只有一套视觉）；颜色/间距/字号全部 --lake-* 令牌。
+ */
+.sidebar-tag-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px 8px;
+  border-top: 0.5px solid var(--lake-border-1);
+}
+
+.sidebar-tag-filter__head { display: flex; align-items: center; gap: 6px; }
+.sidebar-tag-filter__label { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.sidebar-tag-filter__sublabel { flex: none; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }
+
+.sidebar-tag-filter__row { display: flex; align-items: flex-start; gap: 6px; }
+.sidebar-tag-filter__chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; --ln-chip-max: 132px; }
+
+/* 「清除」= ln-btn--link + compact（261110 第二批）；这里只留把它推到右缘的布局。 */
+.sidebar-tag-filter__clear { margin-left: auto; }
+
+.sidebar-tag-filter__hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-tiny);
+}
+
+.sidebar-tag-filter__empty { margin: 0; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }

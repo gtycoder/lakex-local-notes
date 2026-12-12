@@ -1,0 +1,354 @@
+/* 浮层（overlay，layer overlay，P5-c）
+ *
+ * 统一「对话框 / 菜单 / 气泡面板」三类浮层的表面与项规格（设计 COMPONENTS.md 04/05/12）：
+ *   表面 = 实心底 --lake-bg-panel + 1px --lake-border-1 + 抬升阴影；**不用玻璃**（用户决策：全实心）
+ *   菜单项 = 高 27 / 圆角 xs / hover = accent-tint + accent-text + 600 / 危险项 = status-error
+ * 产品既有决策一律保留：＋菜单 150px 宽、顶栏下拉 170px、导出子菜单 230px（宽度不动，只统一表面与项态）。
+ * 本层高于 legacy ⇒ 普通规则即可压过旧样式；只有 legacy 的 !important 才需要先删（见各条注释）。
+ */
+
+/* ── 浮层入场动效（261017 A 批；261208 D1 给菜单/气泡补退场）──────────
+ * 入场：浮层挂载即出现，没有可过渡的起始态 ⇒ 用 animation。
+ * 退场：**只有菜单/气泡**做（D1，Overlay 在 open 落下时加 .is-leaving、播完再卸载）；
+ * 对话框/抽屉仍是「关闭即卸载」，给它们补退场要另立项（牵动焦点恢复与快照）。
+ * 只动 opacity/transform（不触发布局）；reduced-motion 由 a11y.css 统一压到 1ms。
+ * 不写 animation-fill-mode：both/forwards 会让「已播完」的 transform 继续以单位矩阵生效
+ * （等于给浮层长期挂一个 transform 包含块），也是快照里唯一一处非视觉差异的来源。
+ * 菜单/气泡直接挂在 .ln-overlay-surface 原语上：usePopoverPosition 在 layout effect 里落位、
+ * 首帧绘制前就完成 ⇒ 不需要等一帧再起播；也不在隐藏窗口里依赖 rAF（rAF 不触发会把菜单卡成不可见）。 */
+@keyframes ln-scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ln-dialog-in { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes ln-surface-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } to { opacity: 1; transform: none; } }
+/* 261208 D1：菜单/气泡退场（只动 opacity/transform；时长走 --lake-motion-quick 小浮层专档）。
+   reduced-motion 由 a11y 层统一把 animation-duration 压到 1ms ⇒ Overlay 收到 animationend 即刻卸载。 */
+@keyframes ln-surface-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.98); } }
+
+/* ── 浮层基座：遮罩（唯一来源）。三型浮层由 src/components/ui/Overlay.tsx 统一渲染 ── */
+.ln-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--lake-z-overlay-scrim);
+  display: grid;
+  place-items: center;
+  padding: var(--lake-space-xxl);
+  background: var(--lake-scrim);
+  /* 261017 A 批：挂载淡入（只动 opacity）。dialog/drawer 共用这个遮罩。 */
+  animation: ln-scrim-in var(--lake-motion-fast) var(--lake-ease-standard);
+}
+
+/* ── 对话框框架（.ln-dialog：属性/设置/回收站/历史/删除确认/附件重命名共用） ──
+ * 单一来源：布局 + 表面都在本层（原 dialog.css 的布局已并入；此前 .confirm-dialog 不在任何
+ * 表面规则里、只靠遮罩模糊假底 ⇒ 目录树透出，260926 统一到 .ln-dialog）。 */
+/* 顶部对齐命令面板（搜索等）：不居中，贴近窗口顶部 */
+.ln-scrim--top { align-items: start; padding-top: 12vh; }
+
+/* 侧边抽屉型对话框（记录详情等）：贴右侧、占满高度 */
+.ln-scrim--right { place-items: stretch end; padding: 0; }
+
+/* 抽屉（非模态）：透明遮罩、不拦截点击，仅右侧面板可交互（记录详情） */
+.ln-scrim--drawer { top: var(--topbar-height, 0); background: transparent; pointer-events: none; place-items: stretch end; padding: 0; }
+.ln-scrim--drawer .ln-dialog { pointer-events: auto; }
+
+.ln-dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-lg);
+  color: var(--lake-text-1);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-dialog);
+  z-index: var(--lake-z-overlay-dialog);
+}
+/* 261115 A02 试点：原生模态 `<dialog>`（见 Overlay.NativeDialog）。
+ * .ln-dialog 自带 position: relative 会压掉 UA 给 :modal 的 fixed+inset:0+margin:auto（那是它居中的方式），
+ * 所以这里显式写回；边框/圆角/阴影仍由 .ln-dialog 提供（作者样式优先于 UA 样式）。 */
+.ln-native-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  overflow: hidden;
+  animation: ln-dialog-in var(--lake-motion-panel) var(--lake-ease-emphasized);
+}
+/* 顶部对齐（命令面板 / 搜索 / 关联选择器）：原先靠 .ln-scrim--top 的 align-start + 12vh 实现。 */
+.ln-native-dialog--top {
+  inset: 12vh 0 auto;
+  margin: 0 auto;
+}
+.ln-native-dialog::backdrop {
+  background: var(--lake-scrim);
+  animation: ln-scrim-in var(--lake-motion-fast) var(--lake-ease-standard);
+}
+
+/* 对话框入场（261029 收敛：250ms + ease-out）。浮动设置面板保留自身定位，不套缩放；挂在 .ln-scrim > section 上而不是
+   .ln-dialog 类上 —— 自定义 surfaceClassName（如搜索面板 .search-panel）也能登场，
+   不再按表面类各写一份。scale(.985) 极小，只负责把「瞬间弹出」变成「落位」。 */
+.ln-scrim > section:not(.floating-dialog) { animation: ln-dialog-in var(--lake-motion-panel) var(--lake-ease-emphasized); }
+.ln-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-md);
+  flex: 0 0 auto;
+  /* 261110 spike 第二批（借 Astryx 语汇）：对话框整体内距升到 20 档（原先 16/14 混排）。 */
+  padding: var(--lake-space-xl) var(--lake-space-xxl) 0;
+  border-bottom: 0;
+}
+.ln-dialog__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-title);
+  font-weight: var(--lake-font-weight-semibold);
+}
+.ln-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--lake-space-lg) var(--lake-space-xxl) var(--lake-space-xl);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-body);
+  /* 261115 A18：正文段落交给排版引擎做「最后一行不出现孤字/单字折行」。 */
+  text-wrap: pretty;
+}
+.ln-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--lake-space-md);
+  /* 261110 spike（借 Astryx 语汇）：操作区与正文之间加一条 0.5px 分隔线，按钮组自成一条「底栏」。 */
+  border-top: 0.5px solid var(--lake-border-1);
+  padding: var(--lake-space-md) var(--lake-space-xxl) var(--lake-space-lg);
+}
+/* 261110 spike 第二批：原先这里给 5 个「管理型弹窗」单独抬到 18/14 档，其余弹窗停在 15.5/13
+   ⇒ 同一类浮层出现两套字阶。现在 .ln-dialog__title/__body 直接取 18/14，本段删除：
+   对话框只有一套字阶，也不再需要 --lake-dialog-* 变量（已全仓清零）。 */
+/* 261115 A18：确认框标题允许换行后做均衡断行（单行标题不生效，行为不变）。 */
+.confirm-dialog .ln-dialog__title { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.ln-dialog__resize { color: var(--lake-text-4); }
+.ln-dialog__resize:hover { color: var(--lake-text-2); }
+
+/* 原语菜单/气泡的定位与层序（不依赖具体表面类，custom surfaceClassName 也不掉层） */
+/* 261115 A02/A23：模态内的菜单/气泡带 `popover="manual"` 进 top layer（见 Overlay.tsx）。
+   UA 对 [popover] 的 `inset: 0; margin: auto` 会把 usePopoverPosition 算好的 left/top 顶掉
+   （bottom/right 从 inset:0 继承 ⇒ 元素被拉满），所以只重置这两条；表面/内距/边框仍由
+   .ln-menu / .ln-popover 提供（作者样式优先于 UA 样式，不需要在这里重写）。 */
+.ln-overlay-surface[popover] { inset: auto; margin: 0; }
+.ln-overlay-surface {
+  position: fixed;
+  z-index: var(--lake-z-overlay-menu);
+  /* 261017 A 批：菜单/气泡入场（custom surfaceClassName：context-menu / top-menu /
+     create-menu … 走同一套，不再按表面类各写一份）。
+     不用 data-* 相位门控：usePopoverPosition 在 layout effect 里落位、首帧绘制前就完成，
+     挂载帧起播不会露出未定位的中间态；也避免在隐藏窗口（rAF 不触发）里把菜单卡成不可见。
+     261208 D2 时长分档：菜单/气泡走 --lake-motion-quick（150ms），对话框/面板仍 fast/panel（250ms）。 */
+  animation: ln-surface-in var(--lake-motion-quick) var(--lake-ease-standard);
+}
+/* 261208 D1：菜单/气泡退场相位（Overlay 在 open 落下时挂 .is-leaving，animationend / 150ms 兜底后卸载）。
+   0-2-0 特异性压过上面 0-1-0 的入场 animation ⇒ 同一条 animation 属性被换成 out，不需要 !important。
+   退场期间 pointer-events:none：正在消失的菜单不能再被点到（也不该再吃 hover）。 */
+.ln-overlay-surface.is-leaving {
+  animation: ln-surface-out var(--lake-motion-quick) var(--lake-ease-exit);
+  pointer-events: none;
+}
+/* 嵌套在对话框里的菜单/气泡：抬到 dialog 之上（否则被 .ln-dialog 盖住）。
+   两条类一起写是有意的（260928 修「编辑字段弹窗里选日期，日历掉到弹窗下面」）：
+   表面类 .ln-menu/.ln-popover 在下面各自又声明了一次 z-index，同特异性下**靠后者胜出**，
+   单类选择器的 --raised 会被压回 600 ⇒ 必须提高特异性，别退回单类写法。 */
+.ln-overlay-surface.ln-overlay-surface--raised { z-index: var(--lake-z-overlay-menu-raised); }
+
+/* ── 菜单 / 气泡表面（单一来源）：容器从 kit.css 移入本层，item 样式仍在 kit.css ── */
+.ln-menu {
+  position: fixed;
+  z-index: var(--lake-z-overlay-menu);
+  display: flex;
+  flex-direction: column;
+  min-width: 206px;
+  padding: var(--lake-space-sm);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  color: var(--lake-text-1);
+}
+.ln-popover {
+  position: fixed;
+  z-index: var(--lake-z-overlay-menu);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  color: var(--lake-text-1);
+}
+
+/* .floating-dialog = 设置 / 回收站 / 历史 的面板容器（与 .ln-dialog 是两套历史实现，
+ * 这里统一到同一份表面规格）。注意 legacy 的 `background: var(--lake-bg-panel) !important` 仍在，
+ * 但该别名已指向 --lake-bg-panel，取值与新令牌一致，故不再加 !important 对抗。 */
+.floating-dialog,
+.settings-panel,
+.search-panel,
+.note-info-dialog {
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-lg);
+  background: var(--lake-bg-panel);
+}
+.floating-dialog,
+.note-info-dialog { box-shadow: var(--lake-shadow-dialog); }
+.floating-dialog-header {
+  padding: 14px 16px 0;
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-bodyLg);
+  font-weight: var(--lake-font-weight-semibold);
+}
+/* 面板型标题栏（设置）：与对话框头同一套排版，但面板头自带底边、下面紧跟内容区
+   ⇒ 不能用「上 14 / 下 0」的非对称内边距，也不能再被撑厚。常规高度 + 对称内边距，
+   标题与关闭钮在栏内垂直居中（自然高度 39px；此前 components.css 把它撑到 52px 才是「厚」。 */
+.settings-panel-large .settings-header { min-height: 40px; padding: 0 20px; }
+
+/* ── 菜单统一表面（顶栏下拉 / 右键菜单 / ＋菜单 / 页签溢出菜单） ─────── */
+.top-menu,
+.context-menu,
+.create-menu,
+.tab-switcher-menu,
+.quick-notes-sort-menu,
+.quick-note-row-menu,
+.outline-sidebar__level-menu,
+.ln-menu,
+.ln-popover {
+  z-index: var(--lake-z-overlay-menu);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  color: var(--lake-text-1);
+}
+.top-menu,
+.context-menu,
+.create-menu,
+.tab-switcher-menu { padding: var(--lake-space-sm); }
+
+/* 顶栏下拉必须 fixed + 内联 top/left：**逃离 .document-pane 的 overflow 裁剪**。
+ * 原先这条只写在 src/b3/layout.css，P7-b 删源时漏搬 ⇒ 内联坐标被忽略、菜单落到文档流末尾
+ * （症状：菜单出现在窗口底部、设置面板打不开）。其余菜单的定位在各自 legacy 规则里，别一刀切。 */
+.top-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 170px;
+  font-size: var(--lake-font-size-small);
+}
+
+/* 260930 审计：菜单项规格已**收编到 kit.css 的 .ln-menu__item**（连同 `.top-menu > button` 等 legacy 选择器），
+   本文件不再重复声明 —— 单一来源见 `src/styles/kit.css`「菜单项统一规格」。*/
+
+
+/* ── 全文搜索面板内层（P5-j；设计 05/07）───────────────────────────────
+ * 面板表面已由本文件的 .search-panel 规则统一（并**覆盖掉 app/dialogs.css 里那条残留毛玻璃**）。 */
+.search-panel { border: 0.5px solid var(--lake-border-1); box-shadow: var(--lake-shadow-dialog); }
+.search-panel-input-row {
+  gap: var(--lake-space-md);
+  padding: var(--lake-space-lg);
+  border-bottom: 0.5px solid var(--lake-border-2);
+}
+.search-panel-input-row input { color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+.search-panel-input-row input::placeholder { color: var(--lake-text-4); }
+.search-panel-search-icon { color: var(--lake-text-3); }
+.search-panel-spinner { border-color: var(--lake-border-2); border-top-color: var(--lake-accent); }
+.search-panel-close {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-3);
+}
+.search-panel-close:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+.search-panel-results { padding: var(--lake-space-sm); }
+.search-panel-help { padding: 7px 14px 5px; color: var(--lake-text-4); font-size: var(--lake-font-size-micro); }
+.search-snippet { border-radius: var(--lake-radius-xs); }
+.search-snippet:hover { background: var(--lake-bg-hover); }
+.search-snippet.is-active, .search-snippet.active { background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+
+/* 261106 搜索增强：范围页签（复用 kit .ln-tabs，只把内距压到与输入行同档）+ 最近搜索 + 空态引导 */
+.search-scope-tabs { gap: var(--lake-space-lg); padding: 0 var(--lake-space-lg); border-bottom-color: var(--lake-border-2); }
+.search-scope-tabs .ln-tabs__track { gap: var(--lake-space-lg); }
+.search-panel-idle strong { color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+.search-panel-empty { align-items: flex-start; text-align: left; }
+.search-panel-empty .ln-btn { margin-top: var(--lake-space-xs); }
+.search-recent { display: flex; flex-direction: column; gap: var(--lake-space-xxs); padding: 0 var(--lake-space-xs) var(--lake-space-xs); }
+.search-recent__head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--lake-space-xs); color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.search-recent__head > span { display: inline-flex; align-items: center; gap: var(--lake-space-xs); }
+.search-recent__clear { height: auto; padding: 0 var(--lake-space-xs); }
+.search-recent__list { display: flex; flex-direction: column; }
+.search-recent__item { text-align: left; }
+/* ===== 目录树多选结果/进度提示（261108 工具条移除后仅保留轻量 toast）===== */
+.tree-batch-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--lake-space-huge) + var(--lake-space-xxs));
+  z-index: var(--lake-z-statusbar-popover);
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-sm);
+  max-width: min(560px, calc(100vw - 32px));
+  padding: var(--lake-space-xs) var(--lake-space-sm);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-dialog);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+  transform: translateX(-50%);
+}
+.tree-batch-notice__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== 多选「添加标签…」（261108 重做：只追加 + 现场新建；两端 UI 各自实现） ===== */
+.batch-tag-dialog__hint { margin: 0 0 var(--lake-space-sm); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.batch-tag-dialog__create { display: flex; align-items: center; gap: var(--lake-space-sm); margin-bottom: var(--lake-space-sm); }
+.batch-tag-dialog__create .ln-input { flex: 1 1 auto; }
+.batch-tag-dialog__list { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow-y: auto; }
+.batch-tag-dialog__item { gap: var(--lake-space-sm); text-align: left; }
+.batch-tag-dialog__error { margin: var(--lake-space-sm) 0 0; color: var(--lake-status-error); font-size: var(--lake-font-size-tiny); }
+
+/* ===== 移动…（261106 task-90；task-91 按截图重做）：思源式目录树弹窗 =====
+ * 结构全走 kit 原语（ln-dialog / ln-input--search / ln-row / ln-btn）；这里只补树形缩进、
+ * 展开箭头、「当前位置」徽标、命中高亮与禁用原因这几条必要声明（全令牌）。 */
+.move-target-tree-dialog { width: min(460px, 92vw); }
+.move-target-tree-dialog__search { margin-bottom: var(--lake-space-sm); }
+.move-target-tree-dialog__tree { display: flex; flex-direction: column; gap: 2px; max-height: 46vh; overflow-y: auto; padding: 2px 0; }
+.move-target-tree-dialog__node { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.move-target-tree-dialog__node[data-depth="1"] { padding-left: var(--lake-space-lg); }
+.move-target-tree-dialog__node[data-depth="2"] { padding-left: calc(2 * var(--lake-space-lg)); }
+.move-target-tree-dialog__node[data-depth="3"] { padding-left: calc(3 * var(--lake-space-lg)); }
+.move-target-tree-dialog__node[data-depth="4"] { padding-left: calc(4 * var(--lake-space-lg)); }
+.move-target-tree-dialog__node[data-depth="5"] { padding-left: calc(5 * var(--lake-space-lg)); }
+.move-target-tree-dialog__node[data-depth="6"] { padding-left: calc(6 * var(--lake-space-lg)); }
+.move-target-tree-dialog__node[data-depth="7"] { padding-left: calc(7 * var(--lake-space-lg)); }
+.move-target-tree-dialog__toggle { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 20px; height: 24px; padding: 0; border: 0; background: transparent; color: var(--lake-text-3); cursor: pointer; }
+.move-target-tree-dialog__toggle:disabled { cursor: default; opacity: 0; }
+.move-target-tree-dialog__toggle.is-open svg { transform: rotate(90deg); }
+.move-target-tree-dialog__item { flex: 1 1 auto; min-width: 0; }
+.move-target-tree-dialog__item:disabled .ln-row__icon,
+.move-target-tree-dialog__item:disabled .ln-row__title { color: var(--lake-text-4); }
+.move-target-tree-dialog__badge { flex: none; padding: 0 var(--lake-space-xs); border-radius: var(--lake-radius-pill); background: var(--lake-accent-tint); color: var(--lake-accent-text); font-size: var(--lake-font-size-nano); }
+.move-target-tree-dialog__reason { flex: none; margin-left: auto; color: var(--lake-text-4); font-size: var(--lake-font-size-nano); font-style: normal; }
+.move-target-tree-dialog__error { margin: var(--lake-space-sm) 0 0; color: var(--lake-status-error); font-size: var(--lake-font-size-tiny); }
+.move-target-tree-dialog__mark { border-radius: 2px; background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+.move-target-tree-dialog__hint { margin: var(--lake-space-sm) 0 0; color: var(--lake-text-4); font-size: var(--lake-font-size-nano); }
+/* ===== Markdown 导入（261106 task-85）：进度浮层 + 结果汇总 ===== */
+.import-progress-dialog__text { margin: 0; color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+.import-progress-dialog__hint { margin: var(--lake-space-sm) 0 0; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.import-result-dialog__summary { margin: 0 0 var(--lake-space-sm); color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-semibold); }
+.import-result-dialog__section { margin-top: var(--lake-space-sm); }
+.import-result-dialog__title { margin: 0 0 var(--lake-space-xs); color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+.import-result-dialog__list { display: flex; flex-direction: column; gap: 2px; max-height: 30vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.import-result-dialog__list li { display: flex; align-items: baseline; gap: var(--lake-space-sm); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); }
+.import-result-dialog__list em { flex: none; margin-left: auto; color: var(--lake-text-4); font-style: normal; }
+.import-result-dialog__warnings { margin-top: var(--lake-space-sm); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.import-result-dialog__warnings summary { cursor: pointer; }
+.import-result-dialog__warning-text { color: var(--lake-text-3); }

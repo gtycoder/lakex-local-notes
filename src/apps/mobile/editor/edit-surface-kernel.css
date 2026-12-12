@@ -1,0 +1,88 @@
+/* ── 编辑面里「内核按视口/按桌面写死的几何」的收口（261014 P2 单一来源）────────────────────────
+ *
+ * 为什么单独一份：内核会按**视口**或**桌面**把正文容器定高，而移动端的视口会被输入法压缩、面板又不动视口 ⇒
+ * 视口一变内核就重新锚定，正文跟着位移（261014 实测：note 版式的滚动口 clientHeight 260⇄572、首块位移 285px）。
+ * 过去这些覆盖散在 mobile.css（doc 侧）与 quick-notes.css（note 侧）**两份**，成因相同、实现两套 ⇒
+ * 内核一升级就可能只补一边（doc 侧的 max-height 就曾漏掉）。现在：**只有这一个文件允许压内核高度**。
+ *
+ * 宿主契约：编辑面容器挂 `data-mb-edit-host`，并用 `data-mb-kernel="note|doc"` 声明用的是哪套内核版式 ——
+ * 新增编辑面时挂上这两个属性即可继承本文件的所有收口（doc = .mobile-doc-body，note = .mobile-qn-composer）。
+ *
+ * 不变量（由 scripts/mobile-audit/edit-surface-invariants.mjs 卡住）：键盘态 / 面板态 / 收回键盘三态下，
+ * 正文滚动口的 clientHeight·scrollTop 与首块 Y **逐项相同**，且光标始终在工具栏上方。
+ * ⚠️ 这些规则压的是**内核注入的未分层样式**：普通声明压不过 ⇒ 需要 !important（AGENTS §3#14 的例外）。
+ */
+
+/* ① 容器链钉在宿主高度上（内核按视口给 .ne-editor-wrap-content 定高/定上限，两个版式共用） */
+body.lake-mobile [data-mb-edit-host] .ne-editor,
+body.lake-mobile [data-mb-edit-host] .ne-editor-body,
+body.lake-mobile [data-mb-edit-host] .ne-editor-wrap,
+body.lake-mobile [data-mb-edit-host] .ne-editor-wrap-content { height: 100%; min-height: 0; box-sizing: border-box; }
+
+/* ② 解除内核按视口写的 max-height（长内容下那 46px 位移的来源）+ 让滚动口吃满剩余高度 */
+body.lake-mobile [data-mb-edit-host] .ne-editor-wrap-content { max-height: none !important; flex: 1 !important; margin: 0 !important; }
+
+/* ③ note 版式（小记写作卡）：内核给引擎写 min-height: 40vh —— 40vh 跟视口走 ⇒ 换按**稳定外壳高**算 */
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="note"] .quick-note-editor > .lake-editor-mount { flex: 1 1 auto; min-height: 0; height: 100%; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="note"] .ne-engine { min-height: calc(var(--mb-app-h, 100%) * 0.4); }
+
+/* ④ doc 版式（文档编辑器）：内核按桌面写死引擎几何 —— fixed 模式 content 440px、adapt 外层 min-width 500px、
+ *   engine 左右 40px 内距 + min-height:1024px + 底部 90px（手机必然溢出/多出空白）⇒ 全部压回。 */
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-wrap-content,
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-outer-wrap-box,
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-wrap-box,
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-extra-box,
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-box { width: 100% !important; max-width: 100% !important; min-width: 0 !important; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-editor-wrap { overflow-x: hidden !important; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-engine { padding-left: 0 !important; padding-right: 0 !important; min-height: 0 !important; padding-bottom: 0 !important; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-layout-mode-fixed:not(.ne-normal-toc):not(.ne-ui-sidebar-visible) .ne-engine > * { max-width: 100% !important; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-layout-mode-fixed .ne-editor-extra-box,
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .ne-layout-mode-fixed .ne-editor-footer-box { max-width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .lake-editor { padding-left: var(--mb-reader-pad); padding-right: var(--mb-reader-pad); }
+
+/* ⑤ 文档内嵌画板卡（Drawnix）的工具条：固定为卡内左侧竖向轨（261114 用户图1「工具栏错位」）
+ * 成因：移动端没有 @layer ⇒ 依赖包 lakex-drawnix 的 `.drawnix .draw-toolbar{top:36px;left:50%;
+ * transform:translate(-50%)}` 与内核 style.css 同特异性、且**后加载**（内核样式在 DocumentEditor chunk，
+ * drawnix 样式在画板懒 chunk）⇒ 卡片里的创建栏被切成「卡顶横轨」；卡片只有 ~370px 宽，11 项横排到
+ * ~590px 被卡边裁掉（用户报「错位」）。独立画板文件有 board.css 的宿主修复所以正常。
+ * 这里按独立画板同一口径钉回卡内：竖向轨 + 卡内纵向滚动；`.tool-icon>input` 的视觉隐藏同 board.css。
+ * ⚠️ 选择器必须用 `ne-card[data-card-name]`：卡片是自定义元素，没有 `.ne-card` 类。 */
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar { top: 50%; left: 18px; right: auto; transform: translateY(-50%); max-width: none; max-height: calc(100% - 24px); overflow-x: hidden; overflow-y: auto; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .stack_horizontal { grid-auto-flow: row; grid-template-columns: auto; grid-template-rows: none; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .tool-icon { position: relative; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] ne-card[data-card-name] .lakex-drawnix-core .draw-toolbar .tool-icon > input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
+
+
+/* ⑥ 文本绘图卡（text-to-diagram）移动端自适应（261114 解禁入口后设备实测）
+ * 桌面是「代码｜预览」左右分栏 + 不换行工具栏；在 370px 宽卡片里会撑破右边缘（用户图：代码/预览被裁）。
+ * 改为工具栏换行、上下分栏；只作用于移动端文档编辑面的该卡，桌面/独立预览不受影响。 */
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-toolbar { flex-wrap: wrap; row-gap: 6px; padding: 6px 8px; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-tools { flex-wrap: wrap; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-toolbar select { max-width: 120px; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-panels { flex-direction: column; }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-editor-panel { flex: 0 0 auto; height: 50%; border-right: none; border-bottom: 1px solid var(--lake-border-1); }
+body.lake-mobile [data-mb-edit-host][data-mb-kernel="doc"] .text-to-diagram-preview-panel { flex: 1 1 auto; }
+
+/* ⑦ 视频卡（261117 用户反馈）：内核桌面规则写死 450px 高，移动端虽然把 video 高度放开，
+ * 但竖屏视频仍占满整行、两侧留白。完成态按 intrinsic ratio 收窄卡片；宽度存储为正文宽度百分比，
+ * DOM 投影到 --lake-video-max-width；默认左对齐，可持久化为居中/右对齐。
+ * （261119 用户裁决：移动端禁用图片/视频拖拽缩放——把手族已删、JS 挂载点同判据禁挂；
+ *  本布局投影保留 = 正文媒体卡仍按持久化宽度/对齐渲染。） */
+body.lake-mobile [data-mb-edit-host] .ne-card-video-content.ne-card-video-done { display: flex; justify-content: flex-start; width: fit-content; max-width: 100%; height: auto; margin-inline: 0; background: transparent; }
+body.lake-mobile [data-mb-edit-host] .ne-card-video-content.ne-card-video-done video { display: block; width: auto; max-width: 100%; height: auto; object-fit: contain; border-radius: var(--lake-radius-sm); background: var(--lake-media-video); }
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="video"]:has(.ne-card-video-done) { width: fit-content; max-width: min(100%, var(--lake-video-max-width, 100%)); margin-left: 0; margin-right: auto; }
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="video"][data-video-align="center"]:has(.ne-card-video-done) { margin-inline: auto; }
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="video"][data-video-align="right"]:has(.ne-card-video-done) { margin-left: auto; margin-right: 0; }
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="video"]:has(.ne-card-video-done) .ne-card-container,
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="video"]:has(.ne-card-video-done) .ne-card-video { width: auto; max-width: 100%; }
+/* 内核原生 .ne-ui-image-resizer* 四角拖拽 resizer 在移动端整组继续隐藏（261119 用户裁决：移动端禁用
+ * 图片/视频拖拽缩放的 CSS 兜底）：我们的 .lake-media-resize-box/--handle 把手族（边缘长条/角点/值泡）
+ * 已整族删除、JS 挂载点同判据禁挂（mediaCardResize，body.lake-mobile 短路）——这条若放开，内核自带的
+ * 四角拖拽缩放会在移动端回流。桌面接管同 styles/feature.css（隐藏点与命中区、保留 selection box 描边）。 */
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="image"] .ne-ui-image-resizer,
+body.lake-mobile [data-mb-edit-host] ne-card[data-card-name="image"] .ne-ui-image-resizer-handler { display: none; }
+/* 书签卡封面两级皆败 ⇒ 静默隐藏缩略框（261119 用户裁决；桌面镜像 = styles/feature.css 同名规则，
+   移动端样式层不加载桌面 CSS ⇒ 这里镜像一份，parity 断言见 bookmarkCoverFallbackGuard.test）。 */
+.lake-bookmark-cover-failed { display: none; }
+.lake-bookmark-cover-failed + .ne-card-bookmark-body,
+.lake-bookmark-cover-failed + .h5-ne-card-bookmark-body { margin-left: 0; }

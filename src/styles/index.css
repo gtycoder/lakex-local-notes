@@ -1,0 +1,65 @@
+/* 样式入口（UI 重设计 P1）
+ * 层序显式声明：vendor 最低（第三方 JS import 的 CSS 由 scripts/vendorCssLayer.ts 自动入这一层）
+ * ⇒ legacy 次低，新层写入即自动压过旧样式，迁移期不靠特异性/顺序取胜。
+ * legacy 层内部相对顺序 = 原 main.tsx 的 import 顺序，逐字不变（引入当天应 0 视觉变化）。
+ * 详见 docs/DESIGN.md §3.1。 */
+
+@layer vendor, legacy, tokens, kit, shell, feature, overlay, a11y;   /* 261021：+vendor（第三方 CSS 自动入层，排最底）  // 260923：删掉声明了却没人 import 的 reset 空层 */
+
+/* ---- 内置字体（自托管 @font-face）：MiSans（界面/正文）+ JetBrains Mono（等宽） ---- */
+@import "./fonts/misans/misans.css";
+@import "./fonts/jetbrains-mono/jetbrains-mono.css";
+/* 字体接线：body 覆盖 vendor 硬编码栈 + 内核正文/画板/代码字体（feature 层 > legacy） */
+@import "./fonts/font-overrides.css" layer(feature);
+
+/* ---- 新层：kit / shell / feature / overlay（P4 起逐步填充；目前只有 feature 的字体规则） ---- */
+@import "./kit.css" layer(kit);
+@import "./chrome.css" layer(shell);   /* 应用外壳（P5 逐屏迁移） */
+@import "./feature.css" layer(feature);
+@import "./brand-launch.css" layer(feature);
+@import "./overlay.css" layer(overlay);   /* 浮层（P5-c：对话框 / 菜单 / 气泡） */
+@import "./kernel-theme.css";             /* 内核 lakex 主题变量集中映射（**故意不 layer**：未分层才压得过内核注入的未分层 schema <style>） */
+@import "../features/editor/selectionToolbar/selectionToolbar.css" layer(overlay);   /* 编辑态浮动工具栏（选区气泡） */
+@import "../features/aiWriting/aiWriting.css" layer(feature);   /* 261109：AI 写作空间（桌面本地会话；不进 S3） */
+
+/* ---- 主题即数据（P2）：三套主题只定义变量，结构/几何/动效不随主题变 ---- */
+@import "./themes/base.css" layer(tokens);
+@import "./themes/light.css" layer(tokens);
+@import "./themes/dark.css" layer(tokens);
+@import "./themes/warm.css" layer(tokens);
+@import "./themes/chat.css" layer(tokens);
+
+/* ---- 第三方（内核正文 130 万字符 + 画板） ---- */
+@import "@dlient/lakex-doc-react/style.css" layer(legacy);
+@import "../vendor/drawnix-react-text.css" layer(legacy);
+
+/* ---- 旧基础层（原 src/styles.css 的 10 个域文件，顺序不变） ---- */
+@import "./app/base.css" layer(legacy);
+@import "./app/shell.css" layer(legacy);
+@import "./app/editor.css" layer(legacy);
+@import "./app/dialogs.css" layer(legacy);
+@import "./app/tabs.css" layer(legacy);
+@import "./app/vendor-board.css" layer(legacy);
+@import "./app/settings.css" layer(legacy);
+@import "./app/quick-notes.css" layer(legacy);
+@import "./app/panels.css" layer(legacy);
+@import "./app/misc.css" layer(legacy);
+
+/* ---- 功能域（旧） ---- */
+@import "../features/outline/outline.css" layer(legacy);
+@import "../features/editor/image-lightbox.css" layer(legacy);
+@import "../features/attachment/attachment-preview.css" layer(legacy);
+
+/* ---- 思源移植层：260923 W2 起 **本层文件已全部删除**（原 `src/b3` 目录，含 AGPL siyuan 移植层）。
+ * 桌面侧与移动侧的承重规则/仍在用的思源类名都收编到 src/styles/compat.css（本层导入，位置等价）。
+ * 移动端入口现同样 import compat.css（见 src/mobile/main.tsx），不再有任何 b3 import。 */
+@import "./compat.css" layer(legacy);
+
+/* ---- 旧壳层/打磨层（顺序不变） ---- */
+@import "./tokens.css" layer(legacy);
+@import "./components.css" layer(legacy);
+@import "./document-status.css" layer(legacy);
+@import "./dialog.css" layer(legacy);
+
+/* ---- a11y layer (highest; reduced-motion contract, no !important needed) ---- */
+@import "./a11y.css" layer(a11y);

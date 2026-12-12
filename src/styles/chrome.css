@@ -1,0 +1,899 @@
+/* 应用外壳（chrome，layer shell，P5 逐屏迁移）
+ *
+ * 只放"套壳"规则：活动栏 / 目录栏头部 / 状态栏 ……（顶栏·标签页 / 工作区 / 大纲 后续同文件补）
+ * 规律：这里用普通规则即可压过 legacy（shell 层高于 legacy）；**只有当 legacy 用了 !important 时**
+ *       才需要先把那条 legacy 声明删掉（比"我们也加 !important"更符合硬指标 !important ≤10）。
+ * 几何尽量沿用产品现状（用户口径：设计是参考、以实际产品为准）；本文件主要对齐令牌与规格。
+ */
+
+/* ── 活动栏 ─────────────────────────────────────────────── */
+/* 260921 用户反馈：活动栏右侧那条 1px 竖线从 y=0 一直画到顶（伸进 macOS 红绿灯区域），
+ * 与顶栏没有融合。P5 时为了给右侧描边自行加的，master 本来是 border-left/right: 0 —— 去掉。
+ * 活动栏与目录栏的分界改由目录栏自身的卡片边（它的 margin 4px + 圆角）提供，与改造前一致。 */
+.activity-rail {
+  background: transparent;
+}
+/* ── 目录栏头部（5 个紧凑图标按钮；沿用产品既有"悬停才显形"） ───────────
+ * 260930 大统一：盒子/圆角/配色/hover 全部来自 kit 的 `.ln-iconbtn--compact`（+ `--accent` 变体：
+ * 目录栏这一排刻意用主色淡底、中性底「显得没反应」，用户 260914 定过 —— 那个变体现在是正式件）。
+ * 这里不再留任何视觉声明；JSX 上同时挂 `dock-icon-btn ln-iconbtn ln-iconbtn--compact ln-iconbtn--accent`。 */
+
+/* ── 状态栏（保留产品既有形态：右下浮动胶囊；设计稿的"全宽底栏"属结构改动，按"以产品为准"不采纳） ── */
+.document-statusbar {
+  height: 26px;
+  min-height: 26px;
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-card);
+  color: var(--lake-text-3);
+  backdrop-filter: none;
+  font-size: var(--lake-font-size-tiny);
+}
+/* 多维表文档：底部常驻汇总栏（24px + 1px 容器边）占住最底一条 ⇒ 状态栏**贴着它正上方**停靠
+ * （用户 260929：底栏必须是最底下那条，且不能被状态栏压住；26px = 24px 底栏 + 2px 缝）。
+ * 与旧表格「同处一条底栏」的形态不同：多维表汇总栏是**贯穿表宽的整行**，右端还有可能横向滚动的列，
+ * 状态栏并进同一行会压住最后一列的汇总格 ⇒ 只能上下成栈，但两段右缘对齐、紧邻，读起来是一条复合底栏。 */
+.document-statusbar[data-doc-kind="bitable"] {
+  /* 底栏上沿由 BitableEditor 实测写进 --lake-bitable-status-bottom（会随横向滚动条浮动）；
+   * 变量未就绪时给 34px 兜底（= 24px 底栏 + 10px 细滚动条 + 2px 缝）。 */
+  bottom: var(--lake-bitable-status-bottom, 34px);
+  height: 22px;
+  min-height: 22px;
+}
+/* Univer 表格（kind=usheet）：底部是内核自己的「计算条」（Sheet 标签 / 选区统计 / 缩放；261010 已压到 32px，
+ * 见 features/usheet/usheetEditor.css）；我们的状态栏停在它**正上方**（贴底 1px + 底栏高 + 4px 缝），
+ * 不再盖住那条复合底栏（261009 用户口径，与画板"状态栏上移"同一姿势）。
+ * 底栏上沿不是常数（内核版本 / 压缩 / 横向滚动条都会变）⇒ 由 UniverSheetEditor 实测写进
+ * --usheet-status-bottom；变量未就绪时给 35px 兜底（= 1px + 30px + 4px 缝）。 */
+.document-statusbar[data-doc-kind="usheet"] {
+  bottom: var(--usheet-status-bottom, 35px);
+  height: 22px;
+  min-height: 22px;
+}
+/* 手写板：底部是 38px 通栏工具条 ⇒ 状态栏胶囊垂直居中于那条底栏（26 + 6 + 6 = 38），
+   不再用默认 bottom:8 顶着底栏上沿、看起来偏上（用户 261104 报）。 */
+.document-statusbar[data-doc-kind="ink"] { bottom: 6px; }
+.document-statusbar-stats { gap: var(--lake-space-lg); color: var(--lake-text-3); }
+.document-statusbar-state {
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--lake-radius-pill);
+  color: var(--lake-text-2);
+  background: var(--lake-bg-block);
+}
+.document-statusbar-state.pending, .document-statusbar-state.dirty { color: var(--lake-status-pending); background: var(--lake-status-pending-soft); }
+.document-statusbar-state.synced, .document-statusbar-state.synced-history { color: var(--lake-status-ok); background: var(--lake-status-ok-soft); }
+.document-statusbar-state.saving { color: var(--lake-status-sync); background: var(--lake-status-sync-soft); }
+.document-statusbar-state.conflict, .document-statusbar-state.save-error { color: var(--lake-status-error); background: var(--lake-status-error-soft); }
+.document-statusbar-state.local-only { color: var(--lake-text-3); background: var(--lake-bg-block); }
+.document-statusbar-state.cloud-deleted { color: var(--lake-status-pending); background: var(--lake-status-pending-soft); }
+.document-statusbar-lock { color: var(--lake-accent-text); }
+.document-statusbar-message { color: var(--lake-text-2); }
+.document-statusbar-state.synced-history { border: 0; font-weight: var(--lake-font-weight-semibold); }
+
+/* 底部提示条（复用提示条规格：实心 + 1px 边 + 浮层阴影） */
+.document-notice-toast {
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  backdrop-filter: none;
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+}
+/* 提示条容器本身穿透点击（document-status.css 的 pointer-events: none），只有动作按钮重新接收事件。 */
+.document-notice-toast button { border-radius: var(--lake-radius-xs); color: var(--lake-accent-text); pointer-events: auto; }
+.document-notice-toast button:hover { background: var(--lake-accent-tint); }
+@media (prefers-reduced-motion: reduce) {
+  .document-statusbar, .document-notice-toast { backdrop-filter: none; }
+}
+
+/* ── 顶栏：工作空间触发按钮与右侧图标按钮（同一类 .toolbar__item） ───────── */
+.toolbar__item {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-1);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+
+}
+.toolbar__item:hover { background: var(--lake-bg-hover); }
+.toolbar__item:active { background: var(--lake-bg-press); }
+.toolbar__item:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.toolbar__item:disabled { opacity: .4; cursor: default; }
+.toolbar__text { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* S1+A：工作空间钮内嵌当前空间图标（18px 软底方块） */
+.toolbar__workspace {
+  gap: 6px;
+  padding-left: 5px;
+  /* 261110 用户试调：空间切换触发器的文字跟菜单项一起抬到 14（仅这一处；顶栏其它 .toolbar__item 不动）。 */
+  font-size: var(--lake-font-size-body);
+}
+.toolbar__space-ico {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--lake-radius-2xs);
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--lake-accent-text);
+  background: var(--lake-accent-tint);
+}
+
+/* 合一菜单：空间分组标签 / 分隔 / 勾选 */
+.top-menu__label {
+  padding: 6px 10px 4px;
+  font-size: var(--lake-font-size-nano);
+  font-weight: var(--lake-font-weight-semibold);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--lake-text-4);
+  user-select: none;
+}
+.top-menu__sep {
+  height: 1px;
+  margin: 5px 4px;
+  background: var(--lake-border-2);
+}
+.top-menu__check {
+  margin-left: auto;
+  color: var(--lake-accent-text);
+  flex: 0 0 auto;
+}
+.top-menu--workspace {
+  min-width: 220px;
+}
+
+/* 壳：隐藏活动栏 —— 左侧不占列（彻底去掉左边栏） */
+.app-shell.activity-rail-hidden {
+  --activity-rail-width: 0px;
+}
+.app-shell.activity-rail-hidden .activity-rail { display: none; }
+
+/* 壳：回收站空间 —— 与小记同款：藏目录/大纲，正文铺满 */
+.app-shell.trash-space-active .sidebar { display: none; }
+.app-shell.trash-space-active {
+  grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr);
+}
+.app-shell.trash-space-active .workspace {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.app-shell.trash-space-active .statusbar { display: none; }
+.app-shell.trash-space-active .workspace {
+  grid-template-rows: minmax(0, 1fr);
+}
+/* 壳：资源空间（261006）—— 与回收站**同一套**：藏目录/大纲、状态栏，正文铺满 */
+.app-shell.resources-space-active .sidebar { display: none; }
+.app-shell.resources-space-active {
+  grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr);
+}
+.app-shell.resources-space-active .workspace {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell.resources-space-active .statusbar { display: none; }
+.app-shell.resources-space-active .resources-space-pane {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 0;
+  padding-top: 28px;
+  background: var(--lake-bg-panel);
+  border-radius: var(--lake-radius-md) var(--lake-radius-md) 0 0;
+}
+/* 壳：标签空间（261105 P1）—— 与回收站/资源**同口径**：藏目录栏与状态栏，正文铺满整窗。
+ * 标签空间是三栏只读聚合页，左侧目录栏没有意义（用户验收截图：左栏目录 + 三栏并排太挤）。 */
+.app-shell.tags-space-active .sidebar { display: none; }
+.app-shell.tags-space-active {
+  grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr);
+}
+.app-shell.tags-space-active .workspace {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell.tags-space-active .statusbar { display: none; }
+/* .workspace-view 是 display:contents ⇒ .tags-space 是 .workspace 的直接栅格项，占满唯一一行 */
+.app-shell.tags-space-active .tags-space {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 0;
+}
+/* 壳：日记空间（261109，docs/DIARY.md）—— 与标签空间**同口径**：藏目录栏与状态栏，整窗铺满。
+ * 为什么必须藏目录栏：日记空间自带 280px「年/月」左栏，再叠文档目录会并排两个左栏（用户定稿：进入即隐藏）。
+ * 文档空间才显示日记本之外的目录（渲染层过滤 withoutDiaryNotebook，存储不动）。 */
+.app-shell.diary-space-active .sidebar { display: none; }
+.app-shell.diary-space-active {
+  grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr);
+}
+.app-shell.diary-space-active .workspace {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell.diary-space-active .statusbar { display: none; }
+/* .workspace-view 是 display:contents ⇒ .diary-space 是 .workspace 的直接栅格项，占满唯一一行 */
+.app-shell.diary-space-active .diary-space {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 0;
+}
+.app-shell.trash-space-active .trash-space-pane {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  min-height: 0;
+  /* 顶栏是 fixed（compat.css）+ .workspace 已带 topbar+4px 上缝 ⇒ 本 pane 天然在顶栏之下；
+     基类的 `calc(--topbar-height + 14px)` 会把顶栏再算一遍（实测 48px 空档，用户 261006 报「空白太多」）。
+     与小记空间同口径：这里只留 28px（见 shell.css 的 .app-shell.quick-notes-active .quick-notes-pane）。 */
+  padding-top: 28px;
+  background: var(--lake-bg-panel);
+  border-radius: var(--lake-radius-md) var(--lake-radius-md) 0 0;
+}
+
+/* ── 整边触发区（左）：只做「隐形热区」，不画缩略图（260922 用户定稿）──
+ * 热区宽度 = 「跟手把手」的召唤精度，上限由块手柄槽决定（正文左内距 56px、手柄命中区 34px、图标 24px）：
+ *  · 段落：手柄命中区 [22,56]（图标 ≈[27,51]）⇒ 热区 ≤22px 都碰不到；
+ *  · 标题 H1–H6（默认 folding）：内核 offset=20 把命中区推到 [2,36]（图标 ≈[7,31]），
+ *    标题折叠钮 20px 在 [36,56]（紧贴正文）⇒ 任何 ≤22px 的热区都碰不到折叠钮。
+ * 热区 z-index 110 > 手柄 100 ⇒ 重叠区命中归热区（点一下 = 固定/取消固定目录）。
+ * 260923：用户反馈 8px 偏窄 ⇒ 先放宽到 12px、随后定为 10px。
+ * 10px 时**段落与标题图标都不重叠**（段落图标 [31,55]、标题图标 [11,35]，热区只到 x=10）。
+ * ⚠️ 上界：~16px 起标题图标被吃掉大半；≥22px 起连段落手柄也被吃（旧 39px 版还会把手柄整个盖住）。 */
+.app-shell {
+  position: relative;
+}
+.edge-hotzone {
+  position: absolute;
+  /* 与浮层同源：整边热区从编辑器工具条下缘起（不越过工具条），底到窗口底（260922）。 */
+  top: var(--lake-floating-panel-top);
+  bottom: 0;
+  width: 10px;
+  /* 110：要在块手柄（vendor `position:fixed; z-index:100`）之上——否则"跟手把手"会被手柄盖住。
+     仍低于目录浮层/大纲/顶栏（全部见 themes/base.css 的 --lake-z-*）⇒ 面板一出现就把热区压住。 */
+  z-index: var(--lake-z-edge-hotzone);
+  cursor: default;
+  background: transparent;
+}
+.edge-hotzone-l { left: 0; }
+
+/* ── 目录「悬浮」= 半幅浮卡（260922 用户定稿）──
+ * 为什么不跟工具栏做高度适配：peek 是**临时**的（用完就收）——做成固定高度的浮卡，就不必关心
+ * 「只读没有工具条 / 表格工具条 / 画板」这些随文档类型变的高度。
+ * 顶边 = 顶栏下缘（含 4px pane 拼接缝，261013 用户定稿）：不再依赖面包屑或文档类型，
+ * 富文本 / 表格 / 多维表都从同一条线浮出；临时盖住面包屑与工具条，用完即收。
+ * 四角圆角 + 投影 = 一眼就是"临时层"，与「固定态 = 贴边、满高、无投影的连体列」明确区分。
+ * 固定态不走这里（它占栅格列），所以这套几何只作用于悬浮/收起态。 */
+:root {
+  --lake-dir-peek-top: calc(var(--topbar-height) + 4px); /* = 可见顶栏下缘（顶栏 + pane 拼接缝）；底部仍留 12px */
+  /* 高度 = 一直延伸到离窗口底 12px（"贴底浮卡"）：既保住"卡片身份"（四角圆角 + 投影 + 离边留白），
+     又几乎不牺牲可见行数（820 窗口下 728px，比原来的 min(60vh,560) 多 236px）。不用做任何高度适配。 */
+  --lake-dir-peek-height: calc(100vh - var(--lake-dir-peek-top) - 12px);
+}
+.sidebar.sidebar-floating,
+.sidebar.sidebar-collapsed {
+  position: fixed;
+  right: auto;
+  width: var(--sidebar-width);
+  max-width: none;
+  background: var(--lake-bg-panel);
+  /* ⚠️ 必须贴左缘（left: 0）：因为热区是窗口最左 0..8px。
+     曾经写 left: 8px（离边留白）⇒ 面板浮出时指针还停在 0..8 的缝里、不在面板内，
+     被 App 的「指针不在 .sidebar 里就收起」守卫立刻收掉；而指针没离开热区 ⇒ pointerenter 不再触发、
+     驻留计时也不会重新武装 ⇒ 那一轮再也唤不出面板（用户 260922 实测的 bug）。贴边后面板天然盖住热区。 */
+  left: var(--activity-rail-width, 0px);
+  top: var(--lake-dir-peek-top);
+  bottom: auto;
+  height: var(--lake-dir-peek-height);
+  max-height: none; /* 高度公式已含视口，别再用另一个数值钳（否则底缝会被 max-height 改成 16px） */
+  /* 贴边 ⇒ 左侧直角、只圆右侧；底缝 12px + 投影仍保住「浮卡」观感。 */
+  border: 0.5px solid var(--lake-border-strong);
+  border-left: 0;
+  border-radius: 0 var(--lake-radius-md) var(--lake-radius-md) 0;
+  box-shadow: var(--lake-shadow-card);
+}
+
+/* ── 左缘「跟手把手」(260922)：隐形热区里浮出的小把手 ──
+ * 默认完全不可见（热区 8px、无图形）；指针进入热区才淡入，Y 跟随指针（var 由 App 直接写，避免重渲染）。
+ * 点击 = 固定/取消固定；面板一浮出（sidebar-floating/docked）立刻把把手压掉——把手只负责"召唤"。
+ * ⚠️ 宽度压在 30px 内：块手柄簇占块左缘外 54px，把手再宽就会挡"伸手去抓手柄"。 */
+.edge-hotzone .edge-hotzone-handle {
+  position: fixed;
+  left: 0;
+  top: var(--edge-handle-y, 50%);
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 28px;
+  height: 56px;
+  border: 0.5px solid var(--lake-border-strong);
+  border-left: 0;
+  border-radius: 0 var(--lake-radius-md) var(--lake-radius-md) 0;
+  color: var(--lake-text-3);
+  background: color-mix(in srgb, var(--lake-bg-panel) 92%, transparent);
+  box-shadow: var(--lake-shadow-card);
+  font-size: var(--lake-font-size-nano);
+  line-height: 1;
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  user-select: none;
+  /* 入场：从窗口外滑进来一点点 + 轻微缩放（比单纯淡入更有"召唤"感）。 */
+  transform: translate(-6px, -50%) scale(.96);
+  /* 261006：原先还动画 top/width（布局属性，会造成 thrash）；现在只动画 transform/opacity/颜色。
+     hover 的加宽改为瞬时生效，观感更利落，也不再触发布局。 */
+  transition: opacity var(--lake-motion-panel) var(--lake-ease-standard), transform var(--lake-motion-panel) var(--lake-ease-standard);
+}
+.edge-hotzone.is-active .edge-hotzone-handle {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(0, -50%) scale(1);
+}
+/* hover：稍微长胖一点 + 主色，明确"可以点" */
+.edge-hotzone .edge-hotzone-handle:hover { width: 34px; color: var(--lake-accent-text); border-color: var(--lake-accent); }
+/* 面板已经出来了 ⇒ 把手退场（它只负责把面板叫出来）。 */
+.app-shell.sidebar-floating .edge-hotzone .edge-hotzone-handle,
+.app-shell.sidebar-docked .edge-hotzone .edge-hotzone-handle { opacity: 0; pointer-events: none; }
+.edge-hotzone-handle__icon { opacity: .9; }
+.edge-hotzone-handle__label { letter-spacing: .04em; }
+.app-shell.sidebar-docked .edge-hotzone-l { left: 0; }
+
+/* 目录栏 📌（固定/悬浮） */
+.dock-icon-btn.pin-btn.is-active {
+  color: var(--lake-fg-selected);
+  background: var(--lake-bg-selected);
+}
+
+/* 资源整页空间：与 .trash-space-pane 同构（不是 floating-dialog） */
+.resources-space-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  background: var(--lake-bg-window);
+  padding: calc(var(--topbar-height) + 14px) clamp(18px, 2.4vw, 32px) 0 14px;
+}
+.resources-space-pane > .asset-browser__status,
+.resources-space-pane > .asset-browser__toolbar,
+.resources-space-pane > .asset-browser__msg {
+  flex: 0 0 auto;
+}
+/* 段落节奏：页签行 / 工具行 / 分栏之间留出统一间隙（用户 261006：资源页要"保持适当间隙"）。
+ * 与回收站那套（.ln-tabs + hint + split）同口径，别贴在一起。 */
+.resources-space-pane { gap: var(--lake-space-md); }
+.resources-space-pane > .history-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 左 2/3 列表、右 1/3 纯预览（用户 261006：左侧宽右侧稍窄，预览才够用）；
+ * 可拖动（SplitPane）：默认 66%，拖过之后 --split-left 是像素值。 */
+.resources-space-pane > .history-split > .asset-browser__list { flex: 0 0 var(--split-left, 66%); }
+.resources-space-pane > .history-split > .asset-browser__preview { flex: 1 1 auto; }
+
+/* 回收站整页空间（对齐 .quick-notes-pane）：不是 floating-dialog */
+.trash-space-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  background: var(--lake-bg-window);
+  padding: calc(var(--topbar-height) + 14px) clamp(18px, 2.4vw, 32px) 0 14px;
+}
+.trash-space-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+  /* 横向 16px = 页签/提示条的同一内距（.ln-tabs 与 .trash-panel-hint 都是 16）：
+     标题图标与「文档/小记」页签左缘同 x、右侧动作与提示条右缘同 x。
+     原先 2px 让标题比页签左移 14px（实测图标 16 vs 页签 30）；弹窗态（.floating-dialog-header 16px）也是 16。 */
+  padding: 0 16px 12px;
+  cursor: default;
+  user-select: none;
+}
+.trash-space-header .panel-title { min-width: 0; }
+.trash-space-header .panel-title h2 {
+  margin: 0;
+  font-size: var(--lake-font-size-display);
+  letter-spacing: -.02em;
+  font-weight: 700;
+  color: var(--lake-text-1);
+}
+.trash-space-header .panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.trash-space-pane > .trash-panel-tabs,
+.trash-space-pane > .trash-panel-hint,
+.trash-space-pane > .trash-panel-notice,
+.trash-space-pane > .trash-error {
+  flex: 0 0 auto;
+}
+.trash-space-pane > .history-split {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.trash-space-pane > .history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.trash-space-pane .history-split .history-list,
+.trash-space-pane .history-split .history-preview-inline {
+  min-height: 0;
+}
+
+/* 同步入口：状态色直接取令牌（不依赖旧别名） */
+.sync-status-button.pending { color: var(--lake-status-pending); }
+.sync-status-button.error { color: var(--lake-status-error); }
+.sync-status-button.disabled { color: var(--lake-text-3); }
+.sync-status-button { border-radius: var(--lake-radius-sm); }
+.sync-status-button:hover { background: var(--lake-bg-hover); }
+/* 本地空间指示（未配置云同步）：与云同步按钮同槽位，点击提示「当前仅本地」。 */
+.workspace-local { color: var(--lake-text-3); }
+
+/* ── 面包屑（工作区顶部；原样式整段在思源层 b3/layout.css） ─────────────── */
+.protyle-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--breadcrumb-height);
+  min-height: var(--breadcrumb-height);
+  padding: 0 12px;
+  border-bottom: 0.5px solid var(--lake-border-2);
+  background: transparent;
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+}
+.protyle-breadcrumb__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  /* 超长**直接裁切不打省略号**（产品既有决策，用户 260914；改用省略号会白吃一个字宽，树窄时更明显） */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+.protyle-breadcrumb__item:hover { color: var(--lake-text-1); }
+.protyle-breadcrumb__item--notebook { color: var(--lake-text-2); font-weight: var(--lake-font-weight-semibold); }
+.protyle-breadcrumb__item--current { color: var(--lake-text-2); font-weight: var(--lake-font-weight-semibold); }
+.protyle-breadcrumb__divider { display: inline-flex; align-items: center; margin: 0 2px; color: var(--lake-text-4); }
+.protyle-breadcrumb__outline { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.protyle-breadcrumb__h { margin-right: 3px; font-weight: var(--lake-font-weight-semibold); color: var(--lake-text-2); }
+.protyle-breadcrumb__more { margin-left: auto; flex: 0 0 auto; display: flex; align-items: center; }
+.protyle-breadcrumb__more-btn {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-xs);
+  background: transparent;
+  color: var(--lake-text-3);
+  cursor: pointer;
+}
+.protyle-breadcrumb__more-btn:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+.protyle-breadcrumb button:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+
+/* ── 标签页 ─────────────────────────────────────────────────────────── */
+.tab-item {
+  border: 0.5px solid transparent;
+  /* P7-e：活动页签的卡圆角按设计取 sm(8px)；此前被 legacy 的 !important 压着，现由本层单一来源表达 */
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-2);
+  background: transparent;
+}
+.tab-item:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+/* 选中页签：极浅强调色底 + 极浅强调色描边（用户 260923：参考思源给选中标签一个"很浅"的背景/边框提示，
+   不是照抄其配色）。颜色全部由 --lake-* 令牌派生，深浅/暖色主题自动跟随。 */
+/* 页签 active（261006：原 app/shell.css 的同名规则是 legacy 层、被本条完全覆盖，已删）：
+ * 白卡底已足够标识当前页；文字保持中性墨色 + 略加字重，避免「浅底 + 描边 + 主色字」多重信号。 */
+.tab-item.active {
+  color: var(--lake-text-1);
+  background: var(--lake-accent-tint);
+  border-color: color-mix(in srgb, var(--lake-accent) 30%, transparent);
+}
+.tab-item .tab-dirty-dot { flex: 0 0 6px; width: 6px; height: 6px; background: var(--lake-status-pending); }
+.tab-item .tab-pin { color: var(--lake-text-4); }
+.tab-item:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: -2px; }
+/* 钉住页签（多标签）：主题色浅染（同大纲选中）；chrome 高于 legacy，必须在本层表达 */
+.tab-item.pinned {
+  background: var(--lake-accent-tint);
+  border-color: transparent;
+}
+.tab-item.pinned .tab-pin { color: var(--lake-accent-text); }
+.tab-item.pinned .tab-title { font-weight: var(--lake-font-weight-semibold); }
+/* 多标签统一（用户 260923）：未选中 medium(500) / 选中 semibold(600) / 钉住 semibold(600) */
+.tab-item .tab-title { font-weight: var(--lake-font-weight-medium); }
+.tab-item.active .tab-title { font-weight: var(--lake-font-weight-semibold); }
+.tab-item.pinned:hover {
+  color: var(--lake-text-1);
+  background: color-mix(in srgb, var(--lake-accent-tint) 70%, var(--lake-bg-hover));
+}
+.tab-item.pinned.active {
+  background: var(--lake-accent-tint);
+  border-color: color-mix(in srgb, var(--lake-accent) 30%, transparent);
+}
+/* ── 分屏合并标签（261008 定稿，Edge 式）───────────────────────────────
+   分屏的两页在标签栏里是**一个**标签：两段标题 + 中间分隔线 + 一个 ×；
+   点它进入分屏区域，点其它标签就是普通切换（不做任何分屏替换）。 */
+.tab-split-tab .tab-split-tab__half {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lake-space-xxs);
+  min-width: 0;
+}
+
+.tab-split-tab .tab-split-tab__divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--lake-border-1);
+}
+
+.tab-split-tab .tab-split-tab__glyph {
+  flex: none;
+  color: var(--lake-text-4);
+}
+
+/* ── 目录树行（P5-e；设计 COMPONENTS.md 03 列表与列表项）─────────────────
+ * 产品既有决策一律保留：标题超长**直接裁切不打省略号**；行内动作（⋯ ＋）**仅 hover/聚焦显形**
+ * （选中态不常驻，用户 260914）；拖拽落点样式不动。 */
+.note-list { padding: 0 5px; }
+/* 261120 用户点单：目录底部「已收起」笔记本分区（= 置顶的反向：置底）。
+   默认收起（展开态记忆见 features/sidebar/collapsedNotebooks），展开后行行为与目录完全一致。
+   高度 = 内容自适应，**最多 1/3 目录栏高度**（父级是 flex 列的侧栏 ⇒ 百分比 max-height 可解析），超出区内滚动。 */
+/* 261123 修复：本块选择器必须限定在 .sidebar 内 —— 裸 .sidebar-collapsed 会命中
+   .app-shell.sidebar-collapsed / .sidebar.sidebar-collapsed（侧栏「收起」状态类同名）
+   ⇒ 整壳被 max-height:33% 压成窗口 1/3 高（用户 261123 现场：空态挤顶部 + 灰底大空）。
+   防回退护栏见 styles/geometrySources.test.ts「sidebar-collapsed 选择器必须收窄」。 */
+.sidebar .sidebar-collapsed {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 33.333%;
+  margin-top: 4px;
+  border-top: 0.5px solid var(--lake-border-1);
+}
+/* 手动高度模式（拖过分隔条）：固定高度、取消 1/3 自适应上限；双击分隔条复位回自适应。 */
+.sidebar .sidebar-collapsed.is-manual {
+  flex: 0 0 auto;
+  max-height: none;
+}
+/* 纵向分隔条（共享 SplitHandle 的 y 轴变体；几何在这里，命中区/视觉在 kit 的 --horizontal） */
+.sidebar-collapsed__splitter {
+  position: relative;
+  flex: 0 0 auto;
+  height: 8px;
+  margin-top: 2px;
+}
+.sidebar-collapsed__header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  margin: 4px 4px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  background: transparent;
+  color: var(--lake-text-2);
+  font: inherit;
+  font-size: var(--lake-font-size-body);
+  font-weight: var(--lake-font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-collapsed__header:hover {
+  background: var(--lake-bg-press);
+  color: var(--lake-text-1);
+}
+.sidebar-collapsed__count {
+  margin-left: auto;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.sidebar-collapsed__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+.note-row {
+  /* 261006：改**对称** 8px（原右 7 / 左 8——左侧那 1px 来自 Sidebar 的行内 paddingLeft:8，
+   * 已删除；值现在只在本条 shell 层规则里）。注意 app/shell.css 里那条 .note-row 的 padding
+   * 是 legacy 层、被本条覆盖，属死声明。 */
+  padding: 2px 8px;
+  /* 行间空隙（261119 用户点单「稀疏一点点 + 选中行与相邻行要有空隙」）：每行行尾 1px ⇒
+   * 相邻行块之间留出 1px 底色缝，hover/选中的圆角块与相邻块各自独立（思源式独立行块），
+   * 相邻两行同时 hover/选中也一眼可辨。行高 27/29 档位、行内 2px 内距、字号全部不动。
+   * 1px 属令牌外微调（令牌最小档 2px），理由：用户明示「1–2px 级别起步、宁可偏小、幅度不要太大」，
+   * 且思源参照行 margin 为 1px/侧（行间隙实测 ≈1px）；Electron 实测本值下笔记本行前的缝
+   * 因外边距合并仍是 1px（与现状逐像素相同），密度观感只「透气一点」。
+   * 可再调旋钮：下一档 = --lake-space-xxs（2px），用户口径「绝不 4px+」。 */
+  margin-bottom: 1px;
+  border-radius: var(--lake-radius-sm);
+  /* 261119 用户试调（推翻 260923 的 text-2 降档）：目录行文字取**正文同款**——text-1 近黑 + 常规字重，
+     一并落「颜色有点浅」与「正文的字重放到目录」两条点单；嫌重回调 text-2 即可（旋钮）。 */
+  color: var(--lake-text-1);
+  background: transparent;
+}
+.tree-row.type-notebook { margin-top: 1px; }
+.note-row:hover { background: var(--lake-bg-hover); }
+/* 261208 用户报（261208-01「点击展开目录会有一点颜色加重的闪烁」）：按压底**只给文档行**。
+   笔记本/分组行的点击语义只有「开合」（按下压深、松开弹回，没有选中态承接），且 :active 会从
+   三角 .tree-chevron 冒泡命中整行 ⇒ 整行闪一下 --lake-bg-press 再弹回 hover，就是用户看到的「加重闪烁」。
+   文档行照旧（点开会落到 .active，按压底有后置状态承接）。
+   filter: none 必须留在**不限定的** .note-row:active 上：它压的是 legacy 层 app/shell.css 的
+   .tree-row:active { filter: brightness(.95) }（层序 shell > legacy），一起限定掉就会被 brightness
+   顶成同样的加深。 */
+.note-row:active { filter: none; }
+/* 特异性必须保持 (0,2,0)：用 :where() 承载 :not()，否则会压过后面的 .note-row.active /
+   .is-multi-selected（含 :hover 变体），给「已选中文档行按下」引入新的按压闪色。 */
+.note-row:active:where(:not(.type-notebook):not(.type-group)) { background: var(--lake-bg-press); }
+.note-row.active { color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+.note-row.active:hover { background: var(--lake-bg-selected-hover); }
+/* 目录树多选选中态（261106 task-81）：比单选 active 更轻（淡底 + 主色内描边），可与 active 共存 */
+.note-row.is-multi-selected { color: var(--lake-text-1); background: var(--lake-bg-selected); box-shadow: inset 0 0 0 0.5px var(--lake-accent); }
+.note-row.is-multi-selected:hover { background: var(--lake-bg-selected-hover); }
+.note-row.is-multi-selected .tree-row-icon { color: var(--lake-accent-text); }
+.note-row-copy strong {
+  /* 261119 用户试调：回 text-1 近黑 **且字重降正文档 400**——260923 的「又重又密」是 text-1+500 组合问题，
+     现按「正文的字重放到目录」取 text-1 + regular 400；选中仍 semibold（261115 口径不变）。 */
+  color: var(--lake-text-1);
+  /* 261120 用户点单（第二轮，定稿）：目录字号 = **15px**（--lake-font-size-bodyMd 档）。
+     用户口径：目录要「像正文」，但 16px（= 正文字号设置默认）太大、14px 偏小 ⇒ 15。
+     它**不跟随**设置里的「正文字号」（那是内核正文的；目录没有内核可继承），也不派生（不写 calc）——
+     单一来源 = 这个档位令牌本身；再调就换档（body=14 / bodyMd=15），不要写死数值。
+     ⚠ 行高不跟正文：14.5/15px 若沿用正文行高会把行盒撑到 29px、破 27/29 与 contain-intrinsic 23/25，
+     所以下一行用 tight 把行盒压在 20.25px，行高零变化。 */
+  font-size: var(--lake-font-size-bodyMd);
+  /* 行高不跟正文（正文 1.57）：目录是**单行列表**，行高只决定行盒高度 ⇒ 取 tight(1.35) 把
+     16px 字压在 21.6px 行盒里，行高 27/29 与 contain-intrinsic（23/25）保持原值、不触发「目录跳动」回归。 */
+  line-height: var(--lake-line-height-tight);
+  font-weight: var(--lake-font-weight-regular);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+/* 目录行统一（用户 260923）：所有行——笔记本 / 分组 / 笔记——同一标准，
+   不再按行类型区分字重：未选中 medium(500) / 选中 semibold(600)（与大纲一致）。 */
+.note-row.active .note-row-copy strong { font-weight: var(--lake-font-weight-semibold); }
+.tree-row-icon { color: var(--lake-text-3); }
+/* 已锁定（只读）的目录行小锁：非交互、行尾常驻（不随 hover 消失，锁状态要一直看得见）。 */
+.tree-row-lock { display: inline-flex; align-items: center; color: var(--lake-text-3); }
+.note-row.active .tree-row-icon { color: var(--lake-fg-selected); }
+.tree-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* 261120 用户点单（参照思源「图1」）：三角是一块**圆润 chip** —— 18×18 + 8 圆角（≈44%），
+     读作圆角方块而不是圆。**底色只在光标停到三角上时才出现**（用户 261120 复述：强调不是常驻的，
+     光标过去才强调 = 标识这个按钮被指向）。无子级（disabled）永远透明。 */
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-3);
+  background: transparent;
+  cursor: pointer;
+
+}
+/* 三角自身的 hover = chip 出现（press 一档，在白底与行 hover 底上都看得见）+ 字色升档。 */
+.tree-chevron:hover:not(:disabled) { color: var(--lake-text-1); background: var(--lake-bg-press); }
+.tree-chevron:disabled { background: transparent; cursor: default; }
+/* 目录行内动作钮（⋯ / ＋）**受行高约束固定 22×22**，不跟随 --lake-ctl-h-sm（26）。
+   原因：.note-row = 27px 行 + 上下各 2px 内距 ⇒ 26px 按钮会把它撑成 30px；这两个按钮又是
+   display:none → flex 的「hover 才显形」⇒ 鼠标划过整列上下跳 3px（261111 用户报「目录栏跳动」）。
+   行内 affordance 属内容区例外（与「文档正文/编辑器内部不参与统一厚度」同一口径）。
+   落点必须在 shell 层：app/shell.css 在 legacy 层，压不过 kit 的 .ln-iconbtn--compact。 */
+.tree-row .tree-row-action {
+  width: 22px;
+  height: 22px;
+  /* 261120 用户点单（参照思源「图2」）：⋮ / ＋ 各自一块**圆润 chip**（22×22 + 8 圆角 ≈36%），
+     但**底色同样只在光标停到该按钮上时才出现**（行 hover 只负责让按钮显形，不点亮的底）。
+     指向态取 --lake-bg-press：白底与行 hover 底上都与各自底色拉开一档。 */
+  border-radius: var(--lake-radius-sm);
+  background: transparent;
+}
+.tree-row .tree-row-action:hover:not(:disabled) { color: var(--lake-text-1); background: var(--lake-bg-press); }
+/* 笔记本行比文档行高 2px（min-height 29）⇒ 视口外占位也要按它算（25 + 上下内距 4 = 29），
+   否则滚入视口时 27→29 还会跳 2px（261111 目录跳动修复的残余）。 */
+.tree-row.type-notebook { contain-intrinsic-size: auto 25px; }
+/* 261120：两块 chip 之间留 2px（--lake-space-xxs），否则 ⋮/＋ 粘连成一条长条、看不出是两个动作。 */
+.tree-row-actions { display: none; gap: var(--lake-space-xxs); }
+/* 只在行 hover / 键盘聚焦时显形（用 :has(:focus-visible) 而非 :focus-within ——
+ * 后者会被鼠标点击后的残余 focus 钉住，导致选中行标题被 ⋯ 挤窄，用户 260914）。 */
+.note-row:hover .tree-row-actions,
+.tree-row-actions:has(:focus-visible) { display: flex; }
+/* 260930 大统一：目录行动作钮（重命名/删除…）也是图标按钮 ⇒ 走 kit 的 `.ln-iconbtn--compact`，
+   本处只保留"行 hover / 键盘聚焦才显形"这条容器语义（见上一条 .tree-row-actions）。 */
+
+/* ── 页签溢出菜单项（P5-i；设计 04 菜单项规格）────────────────────────── */
+.tab-switcher-item {
+  min-height: 27px;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-2);
+}
+.tab-switcher-item:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+/* .tab-switcher-item.active 的选中三元组已收编到 kit 的 .ln-row.is-selected（260930）。 */
+
+/* ══ P7-b 漏搬补回（用户截图发现：菜单项图标与文字贴在一起 ⇒ 顺藤查出这一类）══════
+ * 起因：P7-b 把 src/b3/* 移出桌面入口时，只搬了「承重的壳层几何」的一部分；
+ *      这次逐个核对了 master b3 里**打向我们自己的类**的 103 条规则，补回真正丢掉的样式。
+ * 落点：顶栏/外壳相关，统一放本文件（chrome.css = 外壳单一来源，不新增层）。 */
+
+/* 1) 顶栏最右侧槽位（全文搜索）。原 b3/layout.css —— 之前**完全没有任何样式**。 */
+.tabbar-trailing {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+
+/* 2) 同步入口：同步中图标转圈 / 出错变红（原 b3/layout.css；@keyframes spin 在 app/misc.css）。 */
+.toolbar__sync.syncing svg { animation: spin 1s linear infinite; }
+.toolbar__sync.error { color: var(--lake-status-error); }
+
+/* 3) 同步进度小悬浮窗（原 b3/components.css）—— 之前 .sync-toast* **完全没有任何样式**，
+ *    等于悬浮窗没有定位/卡片外观。值改走令牌，结构照搬。 */
+.sync-toast {
+  display: flex;
+  position: fixed;
+  top: calc(var(--topbar-height) + 12px);
+  right: 16px;
+  z-index: 760;
+  align-items: flex-start;
+  gap: 11px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px 12px 12px 14px;
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-md);
+  color: var(--lake-text-1);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  animation: sync-toast-in var(--lake-motion-panel) var(--lake-ease-standard);
+}
+@keyframes sync-toast-in {
+  from { opacity: 0; transform: translateY(4px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.sync-toast-icon {
+  display: grid;
+  flex: 0 0 30px;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--lake-radius-sm);
+  /* 261006：状态信号从「单侧 3px 色条」改为「图标颜色」。 */
+  color: var(--lake-accent-text);
+}
+.sync-toast-icon--ok { color: var(--lake-status-ok); }
+.sync-toast-icon--error { color: var(--lake-status-error); }
+.sync-toast-icon--unavailable { color: var(--lake-text-3); }
+.sync-toast-body { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 4px; }
+.sync-toast-title { color: var(--lake-text-1); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+.sync-toast-msg { color: var(--lake-text-3); font-size: var(--lake-font-size-small); line-height: var(--lake-line-height-snug); word-break: break-word; }
+.sync-toast-detail {
+  margin-top: 2px;
+  padding: 6px 8px;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-3);
+  background: var(--lake-bg-block);
+  font-size: var(--lake-font-size-micro);
+  line-height: var(--lake-line-height-snug);
+}
+.sync-toast-close {
+  display: grid;
+  flex: 0 0 22px;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-3);
+  background: transparent;
+  opacity: .68;
+  cursor: pointer;
+}
+.sync-toast-close:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); opacity: 1; }
+.sync-toast-progress { margin-top: 3px; }
+.sync-toast-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-micro);
+}
+.sync-toast-track { height: 5px; margin-top: 5px; border-radius: var(--lake-radius-2xs); background: var(--lake-accent-tint); overflow: hidden; }
+.sync-toast-bar { height: 100%; border-radius: var(--lake-radius-2xs); background: var(--lake-accent); transition: width var(--lake-motion-panel) var(--lake-ease-standard); }
+.sync-toast-bar.indeterminate { width: 34%; animation: sync-indeterminate 1.2s ease-in-out infinite; }
+.sync-toast-sub { margin-top: 4px; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.sync-toast-action { margin-top: 4px; align-self: flex-start; }
+
+/* 二级菜单表面；提示统一交给 NativeTitleTips + kit 的 .ln-tip。 */
+.context-menu-submenu {
+  padding: var(--lake-space-sm) 0;
+  border-radius: var(--lake-radius-md);
+}
+
+/* ── 全局细滚动条（原 siyuan util/_scroll.scss + b3/layout.css；P7-b 漏搬 ⇒ 桌面回落到系统 15px 粗条）──
+ * 只用 ::-webkit-scrollbar 自绘；**绝不写全局 scrollbar-width/color**（标准属性会让 Chromium 忽略自绘，
+ * 见 b3/layout.css 260914 的踩坑注释）。thumb 用内阴影 + 透明边框实现 10px 轨道里的细拇指。 */
+::-webkit-scrollbar {
+  width: var(--lake-scrollbar-width);
+  height: var(--lake-scrollbar-width);
+}
+::-webkit-scrollbar-corner { background-color: transparent; }
+::-webkit-scrollbar-thumb {
+  box-sizing: content-box;
+  min-height: 64px;
+  border: 4px solid transparent;
+  border-radius: var(--lake-scrollbar-radius);
+  box-shadow: inset 0 0 5px 5px var(--lake-scrollbar-thumb);
+  cursor: default;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 0.5px;
+  box-shadow: inset 0 0 5px 5px var(--lake-scrollbar-thumb-hover);
+}
+
+/* ── 审计剩余 5 条真缺失（P7-b 漏搬；其余 10 条经核对为假阳性/TSX 已不使用）────────
+ * 说明：.toolbar__item .toolbar__text 的 max-width/overflow/ellipsis 已由裸类 .toolbar__text 提供；
+ * .tree-row 与 .note-row 同元素（半径已由后者给到）；.sync-panel / .form-grid / .secret-field 已无组件使用。 */
+.toolbar__menu-wrap { position: relative; -webkit-app-region: no-drag; }
+.top-menu > button span { min-width: 0; }
+.protyle-breadcrumb { flex-shrink: 0; }
+.protyle-breadcrumb__item:focus-visible { border-radius: var(--lake-radius-xs); }
+
+/* 小记壳层接 ln-segment：保留31px头部与26px按钮，层级高于kit。 */
+.quick-notes-view-switch { height: calc(var(--lake-ctl-h) + var(--lake-space-xs)); }
+.quick-notes-view-switch .quick-notes-view-segment { min-width: 32px; height: calc(var(--lake-ctl-h) - 1px); padding: 0 var(--lake-space-md); justify-content: center; }

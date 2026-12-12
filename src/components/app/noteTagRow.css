@@ -1,0 +1,30 @@
+/*
+ * 文档属性面板的「标签」编辑行（P1）。chips 视觉复用桌面标签 chip 语言（0.5px 发丝边 + 令牌色），
+ * 只定义本行排版；颜色/间距/字号一律 --lake-* 令牌。
+ */
+.note-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lake-space-xs);
+  align-items: center;
+}
+
+.note-info-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lake-space-xs);
+  max-width: 220px;
+  padding: 2px var(--lake-space-xs);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-2);
+  background: var(--lake-bg-subtle);
+  font-size: var(--lake-font-size-tiny);
+}
+
+/* 移除钮 = .ln-iconbtn--compact、添加钮 = .ln-chip--add（261110 第二批上收到 kit；本文件只留芯片排版）。 */
+.note-info-tags-empty {
+  margin: 0;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-tiny);
+}

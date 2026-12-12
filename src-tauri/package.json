@@ -1,0 +1,9 @@
+{
+  "name": "lakex-tauri-v2",
+  "private": true,
+  "scripts": {
+    "tauri": "npx --yes @tauri-apps/cli@2",
+    "build:web": "npm --prefix .. run build:web",
+    "dev:vite": "npm --prefix .. run dev:vite"
+  }
+}

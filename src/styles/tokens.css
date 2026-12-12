@@ -1,0 +1,37 @@
+/* 桌面基础规则（P7-d 精简后）。
+ *
+ * ⚠️ 本文件**不再定义任何设计令牌**：原先这里的 :root / [data-theme="dark"] 两段共 50 个
+ * --lake-* / --radius-* / --lakex-editor-* 定义（思源 --b3-* 桥接令牌已于 261022 全部删除），在 P2 建立「主题即数据」之后
+ * 已 100% 被 src/styles/themes/{base,light,dark,warm}.css（tokens 层，更高）覆盖 ⇒ 桌面端是死代码，
+ * 于 P7-d 删除（一次性去掉 65 个颜色字面量）。令牌的**唯一来源**现在是 themes/*。
+ * 移动端仍按自己的入口加载它（本文件保留，不删）。
+ *
+ * 保留下来的都是**非令牌**规则：动画关键帧、阅读态字号继承、焦点环、两个无障碍媒体偏好块。 */
+
+/* 图标统一：stroke-width 的**唯一来源**是 app/base.css 的 `svg.lucide { stroke-width: 1.75 }`。 */
+
+/* 指示线微入场（移动端 .mobile-htab 仍在用；桌面 .ln-tabs 的指示线已由 kit.css 改为分段控件） */
+@keyframes ln-indicator-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* 阅读态正文字号跟随设置（lakeRuntime 把 prefsSize 挂在 .lake-editor-mount 根；
+   vendor 对 .ne-viewer/.ne-viewer-body 写死 14px，两层都要恢复继承——阅读/编辑同源） */
+.lake-editor-mount .ne-viewer,
+.lake-editor-mount .ne-viewer-body { font-size: inherit; }
+
+:where(button, input, textarea, select, [role="button"]):focus-visible {
+  outline: 2px solid var(--lake-accent);
+  outline-offset: 2px;
+}
+
+/* P7-e: reduced-motion contract moved to the highest layer (src/styles/a11y.css), which needs no !important. */
+
+/* 减弱透明度（macOS「降低透明度」/ Android 类似开关）：玻璃材质改为不透明表面
+   （只处理材质本身；.ln-scrim 是遮罩不是材质，保持半透明） */
+@media (prefers-reduced-transparency: reduce) {
+  .create-menu,
+  .context-menu {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--lake-bg-panel) !important;
+  }
+}

@@ -1,0 +1,347 @@
+@layer shell {
+/* Temporary Android shell: the desktop workspace is still rendered on phones. Hide the
+ * floating tree behind an explicit drawer and keep the content full width until the real
+ * mobile shell exists. */
+html[data-tauri-mobile] {
+  --topbar-height: 58px;
+}
+
+html[data-tauri-mobile] .tab-bar {
+  padding-top: max(env(safe-area-inset-top, 0px), 24px);
+}
+
+html[data-tauri-mobile] .sidebar {
+  display: none;
+}
+
+html[data-tauri-mobile] .tauri-mobile-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgb(0 0 0 / 32%);
+}
+
+html[data-tauri-mobile].tauri-mobile-sidebar-open .sidebar {
+  display: flex;
+  position: fixed;
+  top: var(--topbar-height, 58px);
+  bottom: 0;
+  left: 0;
+  z-index: 9999;
+  width: min(84vw, 340px);
+  max-width: 84vw;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--lake-bg-panel, #fff);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 18%);
+}
+
+html[data-tauri-mobile].tauri-mobile-sidebar-open .tauri-mobile-backdrop {
+  display: block;
+}
+
+html[data-tauri-mobile] .tauri-mobile-settings-toggle {
+  position: fixed;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 126px);
+  z-index: 10000;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--lake-border-2, #d8dbe1);
+  border-radius: 20px;
+  background: var(--lake-bg-panel, #fff);
+  color: var(--lake-text-1, #222);
+  font-family: var(--lake-font-family);
+  font-size: var(--lake-font-size-body);
+  line-height: 1;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+html[data-tauri-mobile] .tauri-mobile-sidebar-toggle {
+  position: fixed;
+  left: 14px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+  z-index: 10000;
+  min-width: 56px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--lake-border-2, #d8dbe1);
+  border-radius: 20px;
+  background: var(--lake-bg-panel, #fff);
+  color: var(--lake-text-1, #222);
+  font-family: var(--lake-font-family);
+  font-size: var(--lake-font-size-body);
+  line-height: 1;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+
+/* 桌面右侧大纲栏在手机宽度下会占掉 280px，只给正文留下一条窄缝。
+ * Tauri 手机壳层先隐藏大纲，正文保持全宽（真实移动大纲后续再补）。 */
+html[data-tauri-mobile] .outline-sidebar {
+  display: none;
+}
+
+html[data-tauri-mobile] .ne-engine {
+  padding-right: 56px;
+}
+
+html[data-tauri-mobile] .ne-toc-sidebar {
+  display: none !important;
+}
+
+html[data-tauri-mobile] .ne-engine {
+  padding-right: 56px !important;
+}
+
+/* 内核在 toc-M/XL 视口下给每个正文块加 margin-right:280px，即使原生大纲已被隐藏。
+ * 手机壳层直接取消这段让位，正文用满宽度。 */
+html[data-tauri-mobile] .ne-editor[class*="ne-viewport-size-toc"] .ne-engine > * {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+  max-width: 100% !important;
+}
+
+html[data-tauri-mobile] .ne-editor[class*="ne-viewport-size-toc"] .ne-engine {
+  padding-right: 56px !important;
+}
+
+/* 设置面板在手机上改为「横向分类条 + 全宽内容」，避免左栏吃掉正文宽度。 */
+html[data-tauri-mobile] .settings-layout {
+  flex-direction: column;
+}
+
+html[data-tauri-mobile] .settings-nav {
+  flex: 0 0 auto;
+  flex-direction: row;
+  width: auto;
+  max-width: none;
+  overflow-x: auto;
+  border-right: 0;
+  border-bottom: 1px solid var(--lake-border-1, #e5e7eb);
+}
+
+html[data-tauri-mobile] .settings-nav-search {
+  flex: 0 0 170px;
+}
+
+html[data-tauri-mobile] .settings-nav-item,
+html[data-tauri-mobile] .settings-nav-hit {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+html[data-tauri-mobile] .settings-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* 设置面板打开时，壳层左下角浮动按钮会压在弹窗上。 */
+html[data-tauri-mobile]:has(.settings-panel) .tauri-mobile-settings-toggle,
+html[data-tauri-mobile]:has(.settings-panel) .tauri-mobile-sidebar-toggle {
+  display: none;
+}
+
+/* 桌面侧栏可能带着 collapsed 的 opacity/transform 状态；手机抽屉打开时强制可见。 */
+html[data-tauri-mobile].tauri-mobile-sidebar-open .sidebar {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+}
+
+/* 桌面侧栏收起时带 opacity/transform；手机抽屉打开必须覆盖。 */
+html[data-tauri-mobile].tauri-mobile-sidebar-open .sidebar.tauri-mobile-sidebar-forced {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transform: none !important;
+}
+
+/* 小记空间的列表卡片贴底，壳层浮动按钮会盖住内容；小记空间内隐藏。 */
+html[data-tauri-mobile]:has(.app-shell.quick-notes-active) .tauri-mobile-settings-toggle,
+html[data-tauri-mobile]:has(.app-shell.quick-notes-active) .tauri-mobile-sidebar-toggle {
+  display: none;
+}
+
+/* 手机壳层只保留 workspace 单列；桌面 grid 的 rail/sidebar 列会把 tags 等页面压成 0 宽。 */
+html[data-tauri-mobile] .app-shell {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+html[data-tauri-mobile] .workspace {
+  grid-column: 1 !important;
+}
+
+/* 标签页在手机上改为单列，隐藏预览列。 */
+html[data-tauri-mobile] .tags-space__cols {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+
+html[data-tauri-mobile] .tags-split,
+html[data-tauri-mobile] .tags-preview {
+  display: none !important;
+}
+
+html[data-tauri-mobile]:has(.app-shell.tags-space-active) .tauri-mobile-settings-toggle,
+html[data-tauri-mobile]:has(.app-shell.tags-space-active) .tauri-mobile-sidebar-toggle {
+  display: none;
+}
+
+/* 设置行在手机上改为「标题/说明在上、控件在下」，避免左栏被控件挤成一条窄缝。 */
+html[data-tauri-mobile] .config-item {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+
+html[data-tauri-mobile] .config-item__main,
+html[data-tauri-mobile] .config-item__ctl {
+  width: 100% !important;
+}
+
+/* 回收站/历史共用分栏：手机上隐藏右侧预览，列表占满宽度。 */
+html[data-tauri-mobile] .trash-preview,
+html[data-tauri-mobile] .trash-space-pane .history-split-handle {
+  display: none !important;
+}
+
+html[data-tauri-mobile] .trash-space-pane .history-list-left {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+}
+
+/* AI 写作在手机上改为上下布局：对话列表在上，主区在下。 */
+html[data-tauri-mobile] .aiw {
+  flex-direction: column;
+}
+
+html[data-tauri-mobile] .aiw-side {
+  width: 100% !important;
+  flex: 0 0 auto;
+}
+
+html[data-tauri-mobile] .aiw-handle {
+  display: none !important;
+}
+
+html[data-tauri-mobile] .aiw-main {
+  width: 100% !important;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+html[data-tauri-mobile]:has(.app-shell.ai-writing-active) .tauri-mobile-settings-toggle,
+html[data-tauri-mobile]:has(.app-shell.ai-writing-active) .tauri-mobile-sidebar-toggle {
+  display: none;
+}
+
+/* 日记在手机上改为上下布局：目录在上，空态/正文在下。 */
+html[data-tauri-mobile] .diary-split {
+  flex-direction: column;
+}
+
+html[data-tauri-mobile] .diary-dir {
+  width: 100% !important;
+  flex: 0 0 auto !important;
+  max-height: 45%;
+}
+
+html[data-tauri-mobile] .diary-split-handle {
+  display: none !important;
+}
+
+html[data-tauri-mobile] .diary-main {
+  width: 100% !important;
+  flex: 1 1 auto !important;
+  min-height: 0;
+}
+
+html[data-tauri-mobile]:has(.app-shell.diary-space-active) .tauri-mobile-settings-toggle,
+html[data-tauri-mobile]:has(.app-shell.diary-space-active) .tauri-mobile-sidebar-toggle {
+  display: none;
+}
+
+/* 手机底部空间导航：桌面壳层的一级入口在手机上改为固定底栏。 */
+html[data-tauri-mobile] .tauri-mobile-spacebar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: stretch;
+  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  border-top: 1px solid var(--lake-border-1, #e5e7eb);
+  background: var(--lake-bg-panel, #fff);
+}
+
+html[data-tauri-mobile] .tauri-mobile-spacebar button {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lake-text-2, #4b5563);
+  font-family: var(--lake-font-family);
+  font-size: var(--lake-font-size-tiny);
+  line-height: 1;
+  cursor: pointer;
+}
+
+html[data-tauri-mobile] .tauri-mobile-spacebar button:active {
+  background: var(--lake-bg-hover, #f3f4f6);
+}
+
+html[data-tauri-mobile] .tauri-mobile-settings-toggle {
+  display: none !important;
+}
+
+html[data-tauri-mobile] .tauri-mobile-sidebar-toggle {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px) !important;
+}
+
+html[data-tauri-mobile]:has(.settings-panel) .tauri-mobile-spacebar,
+html[data-tauri-mobile].tauri-mobile-sidebar-open .tauri-mobile-spacebar {
+  display: none;
+}
+
+html[data-tauri-mobile] .tauri-mobile-spacebar button[data-space="知识"] {
+  color: var(--lake-accent-text, #2547a8);
+}
+
+html[data-tauri-mobile]:has(.app-shell.quick-notes-active) .tauri-mobile-spacebar button[data-space="小记"],
+html[data-tauri-mobile]:has(.app-shell.tags-space-active) .tauri-mobile-spacebar button[data-space="标签"],
+html[data-tauri-mobile]:has(.app-shell.ai-writing-active) .tauri-mobile-spacebar button[data-space="AI"],
+html[data-tauri-mobile]:has(.app-shell.diary-space-active) .tauri-mobile-spacebar button[data-space="日记"] {
+  color: var(--lake-accent-text, #2547a8);
+  font-weight: 600;
+}
+
+html[data-tauri-mobile]:has(.app-shell.quick-notes-active) .tauri-mobile-spacebar button[data-space="知识"],
+html[data-tauri-mobile]:has(.app-shell.tags-space-active) .tauri-mobile-spacebar button[data-space="知识"],
+html[data-tauri-mobile]:has(.app-shell.ai-writing-active) .tauri-mobile-spacebar button[data-space="知识"],
+html[data-tauri-mobile]:has(.app-shell.diary-space-active) .tauri-mobile-spacebar button[data-space="知识"] {
+  color: var(--lake-text-2, #4b5563);
+  font-weight: 400;
+}
+
+/* 手机没有 ⌘ 快捷键，菜单里的 desktop 提示不显示。 */
+html[data-tauri-mobile] .ln-menu__item small {
+  display: none;
+}
+
+/* 底部空间导航固定占位：内容与状态栏上移，避免最后一行被压住。 */
+html[data-tauri-mobile] .workspace {
+  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+html[data-tauri-mobile] .document-status {
+  bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+}
+
+/* 手机没有分屏模式，顶栏分屏按钮不显示。 */
+html[data-tauri-mobile] .split-entry {
+  display: none;
+}
+
+}

@@ -1,0 +1,365 @@
+.sync-status-control { position: relative; display: inline-flex; }
+.sync-status-button { position: relative; width: 30px; min-width: 30px; height: 28px; padding: 0; gap: 0; justify-content: center; }
+.sync-status-button .sync-status-icon { display: inline-flex; flex: 0 0 auto; }
+.sync-status-button:hover .sync-status-icon { transform: translateY(-.5px); }
+.sync-status-visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+/* 表面/定位/层序由标准原语提供（.ln-overlay-surface + .ln-popover）；这里只保留内容尺寸。 */
+.sync-status-popover { width: min(320px, calc(100vw - 16px)); padding: 12px; }
+.sync-status-popover-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 2px 0 10px; border-bottom: 0.5px solid var(--lake-border-1); }
+.sync-status-popover-header div { display: grid; gap: var(--lake-space-xs); }
+.sync-status-popover-header strong { font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-semibold); }
+.sync-status-popover-header span { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.sync-status-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--lake-text-3); }
+.sync-status-dot.pending { background: var(--lake-status-pending); }
+.sync-status-dot.syncing { background: var(--lake-accent); animation: lake-status-pulse 1.2s ease-in-out infinite; }
+.sync-status-dot.error { background: var(--lake-status-error); }
+.sync-status-section { padding: 11px 0 0; }
+.sync-status-section h3 { margin: 0 0 6px; color: var(--lake-text-2); font-size: var(--lake-font-size-micro); font-weight: var(--lake-font-weight-semibold); }
+.sync-status-section dl { display: grid; gap: var(--lake-space-sm); margin: 0; }
+.sync-status-section dl > div { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: var(--lake-space-lg); font-size: var(--lake-font-size-small); }
+.sync-status-section dt { color: var(--lake-text-2); }
+.sync-status-section dd { margin: 0; min-width: 0; color: var(--lake-text-1); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 261205 用户定稿 B'（行列互换）：行=↑上传/↓下载、列=类型；table-layout:fixed + 全格 nowrap ⇒ 恒单行（用户红线：不许换行）。 */
+.sync-stats-grid { width: 100%; margin: 11px 0 0; border-collapse: collapse; table-layout: fixed; font-size: var(--lake-font-size-small); font-variant-numeric: tabular-nums; }
+.sync-stats-grid th, .sync-stats-grid td { padding: 3px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sync-stats-grid thead th { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-semibold); text-align: right; }
+.sync-stats-grid thead th:first-child, .sync-stats-grid tbody th { text-align: left; }
+.sync-stats-grid tbody th { color: var(--lake-text-2); font-weight: var(--lake-font-weight-regular); }
+.sync-stats-grid td { text-align: right; color: var(--lake-text-1); }
+.sync-stats-grid th:first-child { width: 4.2em; }
+.sync-stats-grid th:last-child, .sync-stats-grid td:last-child { width: 23%; }
+.sync-stats-grid .muted { color: var(--lake-text-3); }
+.sync-status-local-note { margin: 0; color: var(--lake-text-2); font-size: var(--lake-font-size-small); line-height: var(--lake-line-height-snug); }
+.sync-status-history-note { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px; margin-top: 10px; padding: 9px; border-radius: var(--lake-radius-sm); color: var(--lake-status-pending); background: var(--lake-status-pending-soft); font-size: var(--lake-font-size-tiny); }
+.sync-status-history-note div { display: grid; gap: var(--lake-space-xs); }
+.sync-status-history-note strong { font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-semibold); }
+.sync-status-history-note span { color: var(--lake-text-3); line-height: 1.4; }
+/* 261028：浮窗收敛后的「查看历史」行内动作（不新造间距档，复用 4px）。 */
+.sync-status-history-note .sync-status-inline-action { justify-self: start; margin-top: 4px; }
+/* 261112 UI 审计 17 P1：同步 warning 改为「摘要 + ≤5 行可点列表」。行 = 标题 + 人话 label；
+   可点行（带 noteId）打开对应文档；不可点行同排版只读。 */
+.sync-status-warning-list { display: grid; gap: var(--lake-space-xxs); margin: var(--lake-space-xs) 0 0; padding: 0; list-style: none; }
+.sync-status-warning-row { display: flex; min-width: 0; }
+.sync-status-warning-open { display: flex; align-items: center; gap: var(--lake-space-sm); width: 100%; min-width: 0; padding: var(--lake-space-xxs) var(--lake-space-xs); border: 0; border-radius: var(--lake-radius-2xs); background: transparent; color: var(--lake-text-1); font: inherit; font-size: var(--lake-font-size-tiny); text-align: left; cursor: pointer; }
+.sync-status-warning-open:hover { background: var(--lake-bg-hover); }
+.sync-status-warning-title { flex: 0 1 auto; min-width: 0; }
+.sync-status-warning-label { flex: 0 0 auto; color: var(--lake-text-3); }
+.sync-status-warning-static { display: flex; align-items: center; gap: var(--lake-space-sm); width: 100%; min-width: 0; padding: var(--lake-space-xxs) var(--lake-space-xs); font-size: var(--lake-font-size-tiny); }
+.sync-status-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lake-space-md); margin-top: var(--lake-space-lg); padding-top: var(--lake-space-lg); border-top: 0.5px solid var(--lake-border-1); }
+/* 261013：动作行的按钮是**固定区，不可被压缩** —— 同步中 footer 文案会变长（「· 未同步 N 项」），
+ * 按钮作为可收缩的 flex 子项会被挤窄 ⇒ 标签折两行、行盒错乱（设备复现：121px/1 行 → 109px/2 行 → 修后回 1 行）。
+ * 只保留本处专属的 min-height，其余三条与 kit 层 .b3-button 基座同值（kit 层高于本文件的 legacy 层，本来就赢），
+ * 删掉以免同一套盒子在两处各说一遍（AGENTS §3#14 单一来源；本文件声明数因此 -1，护栏只许降）。 */
+.sync-status-actions .sync-status-action { flex: 0 0 auto; white-space: nowrap; min-height: 30px; }
+
+
+@keyframes lake-status-pulse { 50% { opacity: .42; } }
+
+.search-command-panel { width: min(680px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 96px)); }
+
+
+
+/* 草稿恢复框：表面/头体走浮层通用件 .ln-dialog，行复用思源 .ln-list-item（与回收站/历史同一套密度与 hover 语言）。
+   这里只留间距与危险操作的着色。 */
+.draft-recovery-dialog { width: min(520px, calc(100vw - 32px)); }
+.draft-recovery-hint { margin: 0 0 10px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); line-height: 1.55; }
+.draft-recovery-list { max-height: 296px; overflow-y: auto; margin: 0 -6px; }
+.draft-recovery-row .ln-list-item__text { min-width: 0; }
+.draft-recovery-restore:hover { color: var(--lake-accent-text); }
+.draft-recovery-discard:hover { color: var(--lake-status-error); }
+.draft-recovery-more { margin: 9px 0 0; color: var(--lake-text-4); font-size: var(--lake-font-size-micro); }
+
+/* ══ 设置面板与浮层：自有设计系统版式（分组卡片 + 行 + 列表 + hover 图标操作）══
+ * 组件类名已全部改为自有 ln-*（261022）；部分视觉源自思源（AGPL-3.0，署名见设置页「关于」），规则在 compat.css / kit.css，
+ * 这里只补三类东西：
+ *   ① 设置弹窗骨架（左导航 / 右内容 / 底部状态条）
+ *   ② 浮层通用件（页签、工具条、两行列表、徽章、空态、关闭按钮）
+ *   ③ 思源没有对应物的本地小件（分段按钮、体检结果、日志过滤框）
+ * 一律走 --lake-* 令牌，不写死颜色，深浅主题自动跟随。 */
+
+/* ---------- ① 设置弹窗骨架 ---------- */
+/* 设置初始尺寸与缩放边界由useFloatingDialog负责，表面由Overlay负责。 */
+.settings-panel-large .settings-layout { min-height: 0; }
+.settings-panel-large .settings-nav {
+  display: flex;
+  /* 导航宽度连续可调（原先窄窗块把它一刀切成 150px ⇒ 跨断点时面板内容区横跳 58px）。
+     261006 用户：设置项没那么长、左栏整体收窄 ⇒ 上限 208 → 184（百分比与保底同步收一档）。 */
+  flex: 0 0 clamp(140px, 22%, 184px);
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 8px;
+  border-right: 0.5px solid var(--lake-border-1);
+  background: var(--lake-bg-panel);
+}
+.settings-nav-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--lake-ctl-h);
+  margin: 0 0 var(--lake-space-lg);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-4);
+  background: var(--lake-bg-block);
+  box-shadow: inset 0 0 0 1px var(--lake-border-1);
+}
+.settings-nav-search:focus-within { box-shadow: inset 0 0 0 1px var(--lake-accent); }
+.settings-nav-search input {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--lake-text-1);
+  background: transparent;
+  font-size: var(--lake-font-size-small);
+}
+.settings-nav-item {
+  min-height: calc(var(--lake-ctl-h) + var(--lake-space-xxs));
+  padding: 0 8px;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+}
+.settings-nav-item svg { flex: none; width: 16px; height: 16px; color: var(--lake-text-3); }
+.settings-nav-item:hover { color: var(--lake-text-1); }
+.settings-nav-item.active {
+  color: var(--lake-text-1);
+  background: var(--lake-bg-hover);
+  font-weight: 600;
+}
+.settings-nav-item.active svg { color: var(--lake-accent-text); }
+.settings-nav-empty {
+  display: block;
+  padding: 14px 10px;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-tiny);
+  text-align: center;
+}
+/* 条目级搜索结果（思源：每条设置都可搜到并定位，不只是跳分类） */
+.settings-nav-hits {
+  display: grid;
+  gap: 1px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 0.5px solid var(--lake-border-1);
+}
+.settings-nav-hits__label {
+  padding: 2px 10px 4px;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-micro);
+}
+.settings-nav-hit { min-height: 26px; font-size: var(--lake-font-size-tiny); }
+.settings-nav-hit .ln-list-item__meta { font-size: var(--lake-font-size-nano); }
+.settings-panel-large .settings-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 24px;
+  /* 261110 spike（借 Astryx 语汇）：内容区用窗口底、分组卡用白面 —— 卡才「浮」得起来；
+     同时与移动端 261110 的「灰底 + 白卡」层次同构。此前是白底 + 白卡，只靠 0.5px 边区分。 */
+  background: var(--lake-bg-window);
+}
+.settings-panel-large .ln-close { margin-left: auto; }
+.settings-statusbar {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 0.5px solid var(--lake-border-1);
+  color: var(--lake-text-3);
+  background: var(--lake-bg-block);
+  font-size: var(--lake-font-size-tiny);
+}
+
+/* ---------- ② 浮层通用件 ---------- */
+.panel-title { display: flex; align-items: center; gap: var(--lake-space-md); color: var(--lake-text-1); }
+.panel-title h2 { margin: 0; font-size: var(--lake-font-size-bodyLg); }
+.panel-actions { display: flex; align-items: center; gap: 8px; }
+.ln-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-3);
+  background: transparent;
+  cursor: pointer;
+  opacity: .7;
+}
+.ln-close:hover { opacity: 1; background: var(--lake-bg-hover); }
+
+/* 页签（.ln-tabs）已收编到 kit 层单一来源（260929：墨线 + 计数徽标原语，见 kit.css）。 */
+
+.ln-toolbar {display: flex; align-items: center;}
+.ln-toolbar__info {  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 回收站文档横幅：只读提示 + 恢复出口（思源式提示条语言，不用阴影强调） */
+.tab-gone-banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-bottom: 0.5px solid var(--lake-border-1);
+  color: var(--lake-status-pending);
+  background: var(--lake-status-pending-soft);
+  font-size: var(--lake-font-size-tiny);
+}
+.tab-gone-banner svg { flex: none; }
+.tab-gone-banner button {
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-accent-text);
+  background: transparent;
+  box-shadow: inset 0 0 0 0.5px var(--lake-accent);
+  font-size: var(--lake-font-size-tiny);
+  cursor: pointer;
+}
+.tab-gone-banner button:hover { background: var(--lake-accent-tint); }
+
+/* 安全模式横幅（Batch3-B）：崩溃反复出现时的常驻诊断提示条。
+   贴在**可见顶栏下缘**（顶栏 34 + 4px 拼接缝，与 chrome.css 同口径）横跨整宽；
+   层序 = 顶栏(400) 之下、侧栏/大纲(250/260) 与正文之上 ⇒ 不挡窗口拖拽/红绿灯，也不会被侧栏压住；
+   position:fixed 不进外壳网格 ⇒ 不改动任何几何。 */
+.safe-mode-banner {
+  position: fixed;
+  top: calc(var(--topbar-height) + 4px);
+  left: 0;
+  right: 0;
+  z-index: var(--lake-z-activity-rail);
+}
+
+/* （.ln-empty 家族半定义已于 261125 审计 S-04 收进 kit.css 单一区块，此处勿再回填。） */
+
+/* 命中片段（搜索）：可换行两行，<mark> 用主色底高亮 */
+.search-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-tiny);
+  line-height: 1.55;
+  white-space: normal;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.search-snippet mark {
+  padding: 0 1px;
+  border-radius: var(--lake-radius-hairline);
+  color: var(--lake-text-1);
+  background: var(--lake-accent-tint);
+}
+
+/* 全局搜索结果分组（文档 / 小记） */
+.search-panel-section {
+  padding: 8px 10px 4px;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-micro);
+}
+
+/* 单行省略：vendored 的 text-clamp 混入只给了 overflow，长文件名会把 meta/操作挤出列宽 */
+
+/* 内嵌预览（历史快照 / 孤儿文件）：右列整体可滚，图片不越界 */
+.history-preview-inline { display: flex; flex-direction: column; align-items: center; }
+.history-preview-inline > * { width: 100%; }
+.history-preview-inline-title { align-self: flex-start; }
+.history-preview-image { flex: 1 1 auto; min-height: 0; width: auto; max-width: 100%; max-height: 100%; object-fit: contain; align-self: center; animation: ln-preview-fade-in var(--lake-motion-panel) var(--lake-ease-standard); }
+.history-preview-image.is-loading { opacity: .55; }
+
+/* 两行列表行（回收站 / 文档历史）：沿用思源 .ln-list-item 的密度与 hover 语言 */
+.ln-row2__main {display: grid;}
+.ln-row2__title {  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ln-row2__meta {  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ln-list-item__toggle.is-empty { visibility: hidden; }
+/* 思源的 __action 是 span；这里要能真的按下去，故复位成按钮 */
+button.ln-list-item__action { border: 0; background: transparent; font: inherit; cursor: pointer; }
+button.ln-list-item__action:disabled { opacity: .45; cursor: default; }
+/* 键盘可达：行内任一控件获得焦点时显示操作（思源只有 :hover） */
+.ln-list-item--hide-action:focus-within > .ln-list-item__action,
+.ln-list-item--hide-action:focus-within > .ln-spacer { display: flex; }
+
+/* 状态徽章 */
+.badge {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-3);
+  background: var(--lake-border-2);
+  font-size: var(--lake-font-size-micro);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.badge--warn { color: var(--lake-status-pending); background: var(--lake-status-pending-soft); }
+.badge--error { color: var(--lake-status-error); background: color-mix(in srgb, var(--lake-status-error) 12%, transparent); }
+.badge--muted { color: var(--lake-text-4); background: transparent; box-shadow: inset 0 0 0 1px var(--lake-border-1); }
+.badge--accent { color: var(--lake-accent-text); background: var(--lake-accent-tint); }
+
+/* ---------- ③ 本地小件 ---------- */
+/* （原 .seg/.seg__item legacy 分段控件已于 261125 审计 S-05 整块删除：全仓 TSX 零引用，
+   段控件现役实现 = kit 的 .ln-segment；此处勿再回填 legacy 分段样式。） */
+
+/* 体检结果（数据体检 / 一致性检查） */
+.checks { display: grid; gap: 6px; margin-top: 10px; font-size: var(--lake-font-size-small); text-align: left; }
+.checks__row { color: var(--lake-text-3); line-height: 1.5; }
+.checks__row--ok { color: var(--lake-status-ok); }
+.checks__row--warn { color: var(--lake-status-pending); }
+.checks__row--error { color: var(--lake-status-error); }
+
+/* 键值清单（关于页版本/依赖表）：等宽键 + 右对齐值，行间 hairline */
+.kv {
+  display: grid;
+  gap: 0;
+  margin-top: 8px;
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-bg-panel);
+  box-shadow: inset 0 0 0 1px var(--lake-border-1);
+  overflow: hidden;
+}
+.kv__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 10px;
+  font-size: var(--lake-font-size-tiny);
+}
+.kv__row + .kv__row { border-top: 0.5px solid color-mix(in srgb, var(--lake-border-1) 60%, transparent); }
+.kv__k {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--lake-text-3);
+  font-family: var(--lake-font-family-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kv__v { color: var(--lake-text-1); font-family: var(--lake-font-family-mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* 路径行：完整路径要看得见（思源默认把 desc 单行裁掉，路径被裁就没意义了） */
+.config-item.item--path .ln-label__text { word-break: break-all; }
+
+/* 长文本输入（S3 Endpoint 等）：思源默认 200px 放不下 URL */
+.logs__filter { flex: 1 1 auto; min-width: 120px; }
+
+/* 通用组件与浮层通用件（260916 第二档 S4：由 `overlays.css` 改名而来 —— 原名是"按响应/意图"命名，职责名才是 `components`）。
+   内含：浮层通用件（`ln-toolbar/ln-row2/badge/checks/panel-title/ln-close`）、同步浮窗、设置导航、卡片等。
+   （261125 审计 S-04/S-05：`ln-empty` 已收进 kit.css 单一区块、`.seg` 死实现整块删除；`ln-tabs` 早前已收编 kit。
+   本文件是 legacy 层：同名原语以 kit 为准，新原语一律进 kit.css。移动端自 261012 起不再加载本文件。） */
+
+/* 浮层入场 keyframes 已收编到 styles/overlay.css（.ln-overlay-surface 的 ln-surface-in，261017 A 批）；
+   旧的 lake-pop-in 全仓零引用，随单一来源一起删除。 */

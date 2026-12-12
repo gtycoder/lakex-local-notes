@@ -1,0 +1,30 @@
+Local Lakex Notes — 第三方组件与许可说明
+
+本项目自有代码以 AGPL-3.0-only 授权（见 LICENSE）。
+
+一、不作为 AGPL 授权范围再分发的第三方组件
+- 语雀 Lakex 编辑器内核：闭源第三方产物（@alipay/lakex-doc v1.99.0），经
+  @dlient/lakex-doc-react（MIT 包装层）引入。该内核不属于本项目版权，不能由本项目按 AGPL
+  再授权。**该内核以 vendored 形式包含在本仓库中**：vendor/lakex-doc-react/、
+  public/vendor/lakex-doc/、public/vendor/lakex/，来源为语雀前端公开产物（@alipay/lakex-doc
+  v1.99.0）。本项目与语雀/蚂蚁集团无关，**未取得官方分发授权**；本仓库及构建产物
+  （dmg/apk 等）的公开分发由分发者自行承担风险。如权利人提出要求，将立即停止分发并
+  移除相关资源。
+- 思源笔记（SiYuan）样式与交互参考：AGPL-3.0；本项目仅在兼容层与设计系统中保留署名与
+  对应声明（见 src/styles/compat.css 文件头、应用内「关于」页）。
+
+二、其它第三方
+- Univer：Apache-2.0（@univerjs/* 1.0.3，精确锁）
+- PDF.js：Apache-2.0（pdfjs-dist 6.4.299 的 cmaps 数据文件；随 `public/vendor/pdfjs/` 分发，LICENSE 随附）
+- unpdf：MIT（AI PDF 文本抽取；内置 pdf.js 渲染器供桌面 PDF 导入使用）
+- Drawnix / plait：见 vendor/lakex-drawnix* 包内许可
+- Lucide：ISC
+- IconPark（@icon-park/react 1.4.2，Apache-2.0，bytedance）：多维表行「展开」图标
+  （src/features/bitable/bitableEditorModel.tsx 的 RowExpandIcon）四角折角几何取自其
+  es/icons/FullScreen.js（原 viewBox 0 0 48 48），本项目把坐标重写到 24 网格并改用 currentColor，
+  未引入其运行时依赖（上游仓库已归档 2023-02-24）；许可全文随仓附带：LICENSES/IconPark-APACHE-2.0.txt。
+- MiSans：小米 MiSans 字体许可
+- JetBrains Mono：SIL OFL 1.1
+
+三、免责声明
+本项目与语雀、蚂蚁集团无关，非官方项目；不保证任何服务、数据安全或兼容性。

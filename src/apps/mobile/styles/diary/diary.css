@@ -1,0 +1,15 @@
+/* ── 移动端「日记」页（261109 v1；261110 二改）─────────────────────────────
+ * 只剩一处原语覆盖不到的几何：**月分组小标题**（年 = 分组卡标题 .mb-set-section__title，月 = 卡内小节）。
+ * 其余一律复用既有原语（.mobile-scroll / .mobile-settings-head + .mobile-page-head / .mb-glass /
+ * .mb-set-section / .mb-set-item / .mb-iconbtn / .mb-btn / .mb-empty），不新造页面骨架（AGENTS §3#14）。
+ * 261110 删除 `.diary-write-today`：主按钮进「今日卡」行内（.mb-btn--sm 自带 flex/居中），
+ * 那块 4 条 flex 声明不再需要（CSS 预算只许降）。
+ * 取值只用移动端令牌：颜色/字号/间距零字面量（ui-metrics 硬指标）。
+ */
+/* 月标题比年标题低一档：年 = 分组卡标题，月 = 卡内小节（更小、更浅）。 */
+.diary-month__title {
+  padding: var(--lake-space-sm) 18px var(--lake-space-xxs);
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-micro);
+  font-weight: var(--lake-font-weight-medium);
+}

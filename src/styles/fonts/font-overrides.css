@@ -1,0 +1,121 @@
+/* 字体接线（双端共享）：把产品字体统一为 MiSans（界面/正文）+ JetBrains Mono（等宽）。
+ *
+ * 为什么需要这里而不是只改令牌：
+ *  ① vendor 内核样式对 body / .ne-engine / .ne-viewer-body / .ne-toc-view 等**硬编码**了字体栈
+ *     （-apple-system/PingFang SC...），只改 --lake-font-family 不会覆盖它们；
+ *  ② 桌面把本文件 import 进 feature 层（层序高于 vendor 所在的 legacy 层）⇒ 无需 !important 即可压过内核；
+ *     移动端无 @layer，直接 import，靠"晚于 vendor 样式"生效（DocumentEditor 惰性引入 vendor style.css）。
+ * KaTeX 数学字体（KaTeX_*）与彩色 emoji 属**功能性字形**，刻意不覆盖。
+ */
+
+/* 外壳：外壳/设置/弹窗/浮层等全部继承自 body */
+html, body { font-family: var(--lake-font-family); }
+
+/* 内核正文（编辑器 / 阅读态 / 原生大纲 / 拖拽代理） */
+.ne-engine,
+.ne-viewer .ne-viewer-body,
+.ne-viewer.ne-paragraph-spacing-relax.ne-typography-classic .ne-viewer-body,
+.ne-paragraph-spacing-relax.ne-typography-classic,
+.ne-toc-view,
+.ne-brick-delegation { font-family: var(--lake-font-family); }
+
+/* 正文字重（编辑器 / 阅读态）：500（只作用于正文根，不含原生大纲 .ne-toc-view / 拖拽代理） */
+.ne-engine,
+.ne-viewer .ne-viewer-body,
+.ne-viewer.ne-paragraph-spacing-relax.ne-typography-classic .ne-viewer-body,
+.ne-paragraph-spacing-relax.ne-typography-classic { font-weight: var(--lake-font-weight-medium); }
+
+/* 画板（drawnix / plait）文本。.plait-text-container 与 vendor/drawnix-react-text.css（legacy 层）同名：
+ * 本条在 feature 层、**压 drawnix** 的硬编码字体栈（属「压第三方」例外，vendor 侧不动、故意留双份）。 */
+.plait-text-container,
+.drawnix,
+.drawnix-tutorial { font-family: var(--lake-font-family); }
+
+/* 原生大纲（内核 TOC）字重：与增强大纲**统一为 未选中 500 / 选中 600**，避免两套大纲切换时档位割裂。
+ * feature 层 > legacy 层 ⇒ 可压过内核的 .ne-toc-item.ne-toc-selected{700} 与 hover{700}，无需 !important。 */
+.ne-toc-item { font-weight: var(--lake-font-weight-medium); }
+.ne-toc-item.ne-toc-selected { font-weight: var(--lake-font-weight-semibold); }
+.ne-toc-item .ne-toc-item-text:hover { font-weight: var(--lake-font-weight-semibold); }
+
+/* 原生大纲 未选中/悬停 文字色：与增强大纲对齐（未选中 --lake-text-2，悬停 --lake-text-1）。
+ * 选中态保持内核的强调色不动（本次只对齐"未选中"）。 */
+.ne-toc-item:not(.ne-toc-selected),
+.ne-toc-item:not(.ne-toc-selected) a,
+.ne-toc-item:not(.ne-toc-selected) .ne-toc-item-text { color: var(--lake-text-2); }
+.ne-toc-item:not(.ne-toc-selected):hover,
+.ne-toc-item:not(.ne-toc-selected):hover a,
+.ne-toc-item:not(.ne-toc-selected) .ne-toc-item-text:hover { color: var(--lake-text-1); }
+
+/* 原生大纲 选中文字色：与增强大纲统一（--lake-accent-text） */
+.ne-toc-item.ne-toc-selected,
+.ne-toc-item.ne-toc-selected a,
+.ne-toc-item.ne-toc-selected .ne-toc-item-text,
+.ne-toc-item.ne-toc-selected .ne-toc-item-text a { color: var(--lake-accent-text); }
+
+/* 等宽：代码块（CodeMirror / cm6 / pre / code）+ 内核其余**等宽语义**的地方，统一 JetBrains Mono。
+ * 后者是 261008 全量排查补的：内核自己给这些元素写死了别的等宽栈（SFMono/Lucida/Cascadia/monospace）——
+ * 阅读态代码块正文 `ne-code-content`、公式输入框 `textarea.ne-math-input`、导图代码编辑器、
+ * 文本绘图对话框的输入/报错。 */
+pre, code, kbd, samp,
+.ne-code,
+.ne-codeblock,
+.CodeMirror,
+.cm-editor,
+.cm-content,
+ne-code-content,
+textarea.ne-math-input,
+.mindmap-text-editor,
+.mindmap-import-textarea,
+.mindmap-node-content .mindmap-inline-code,
+.text-to-diagram-code,
+.drawnix .ttd-dialog-input,
+.drawnix .ttd-dialog-panel textarea,
+.drawnix .ttd-dialog-output-error p { font-family: var(--lake-font-family-mono); }
+
+/* ---- 内核（lakex / antd / drawnix）**其余**硬编码字体栈：一律接产品字体（261008 全量排查） ----
+ *
+ * 排查方法：把真正被加载的第三方样式（`@dlient/lakex-doc-react/dist/style.css`、
+ * Univer 的 preset 样式）里所有 font-family 规则抽出来逐条分类 ——
+ * 属「等宽 / KaTeX 数学 / 图标字体（lake-icon）/ emoji」的保留（上面与下面各自处理），
+ * 其余 UI 文本全部在这里收口。桌面走 layer(feature) > legacy 压过内核；移动端 font-overrides.css
+ * 由 DocumentEditor 在内核 style.css **之后** import（无 @layer，靠顺序），同样生效。
+ *
+ * 刻意**不**覆盖的两类（记录在此，避免以后再排查一遍）：
+ *  ① KaTeX_*（数学字形）与 emoji 字体、`ne-heading-anchor` 的 lake-icon —— 功能性字形；
+ *  ② 内核 JS 运行时写进 **SVG 图标/导图主题** 的 fontFamily（如 H2/H3 图标里的 SVG `<text font-family="sans-serif">`、
+ *     mindmap theme 的 root/node 字体）：属图标字形与**内容**样式（内联，CSS 不可改，改也等于改内容）。
+ */
+.ant-select-multiple .ant-select-selection-search-input,
+.ant-select-multiple .ant-select-selection-search-mirror,
+.ant-pagination-item,
+.ant-pagination-prev, .ant-pagination-next,
+.ant-pagination-jump-prev, .ant-pagination-jump-next,
+.ant-pagination-jump-prev .ant-pagination-item-container .ant-pagination-item-ellipsis,
+.ant-pagination-jump-next .ant-pagination-item-container .ant-pagination-item-ellipsis,
+.ant-statistic-content,
+.ant-steps-item-icon,
+.ant-form-item-label > label.ant-form-item-required:not(.ant-form-item-required-mark-optional):before,
+.ne-block-context-menu,
+.ne-image-toolbar,
+.list-type-selector li .ne-list-symbol,
+.index-type-selector li .ne-list-symbol,
+ne-oli-i .ne-list-symbol,
+.ne-toc-normal-view .ne-toc-item span.prefix,
+.ne-toc-small-view:hover .ne-toc-item span.prefix,
+.ne-viewer-toc-sidebar-hover .ne-toc-view .ne-toc-item span.prefix,
+.ne-toc-sidebar-hover .ne-toc-view .ne-toc-item span.prefix,
+.mindmap-context-menu,
+.mindmap-dialog-backdrop,
+.mindmap-remark-tooltip,
+.mindmap-ai-input,
+.mindmap-ctrl-pct,
+.mindmap-dialog-primary, .mindmap-dialog-secondary,
+.mindmap-import-segmented button,
+.mindmap-search-input,
+.mindmap-tag-filter,
+.text-to-diagram,
+/* drawnix 的自有变量：内核里没有定义 ⇒ 这几件会退化成继承。显式接上，别让它哪天被定义成别的栈 */
+.drawnix .tool-icon__label,
+.drawnix .tool-icon__keybinding,
+.drawnix .menu-button,
+.drawnix .drawnix-button { font-family: var(--lake-font-family); }

@@ -1,0 +1,91 @@
+/* 基础层 · 浮层与菜单（右键菜单 / 确认框 / 错误条 / 徽章 / 提示）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+/* legacy statusbar rules removed; current-document status lives in styles/document-status.css */
+.error-banner { display: flex; position: fixed; top: 50%; left: 50%; z-index: 600; align-items: center; gap: 12px; width: min(560px, calc(100vw - 32px)); max-width: calc(100vw - 32px); padding: 12px 14px; border: 0.5px solid var(--lake-status-error-soft); border-radius: var(--lake-radius-md); color: var(--lake-status-error); background: var(--lake-status-error-soft); font-size: var(--lake-font-size-tiny); box-shadow: var(--lake-error-shadow); transform: translate(-50%, -50%); transition: transform var(--lake-motion-panel) var(--lake-ease-standard), opacity var(--lake-motion-panel) var(--lake-ease-standard); }
+
+.error-banner button { border: 0; color: inherit; background: transparent; }
+
+/* 入场动效：仅 transform/opacity，通过 @starting-style 实现，无需 JS 状态机。 */
+/* 右键上下文菜单：复用 create-menu 的视觉语言 */
+.context-menu { display: flex; position: fixed; flex-direction: column; width: 220px; transform-origin: top left; transition: transform var(--lake-motion-fast) var(--lake-ease-standard), opacity var(--lake-motion-fast) var(--lake-ease-standard); }
+
+.context-menu > button { grid-template-columns: 18px minmax(0, 1fr); width: 100%; }
+
+.context-menu-item { justify-content: space-between; width: 100%; position: relative; box-sizing: border-box; }
+
+.context-menu-item-label { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 9px; }
+
+/* 表面/层序由标准原语提供（.ln-menu）；左右翻转与上下夹取由 <.Submenu> 计算内联 left/top。
+   这里只留内容尺寸与高度兜底（比视口还高时子菜单内滚动）。 */
+/* 右键菜单分组线（261107）：此前只有空的 .context-menu-sep，没有样式 ⇒ 分组完全看不见。 */
+.context-menu-sep { margin: 5px 8px; border-top: 0.5px solid var(--lake-border-1); }
+.context-menu-submenu { width: 230px; max-height: calc(100vh - 16px); overflow-y: auto; }
+
+.context-menu-submenu > button { width: 100%; white-space: nowrap; }
+
+.context-menu { opacity: 1; transform: scale(1); }
+
+@starting-style { .context-menu { opacity: 0; transform: scale(0.96); } }
+
+/* 保存冲突对话框（Batch4-D）：表面/三段式复用 .ln-dialog（overlay.css 单一来源），这里只定宽度与文件名行。
+ * 261112 UI 审计 17 I-9：原先 .save-conflict-dialog__head/__actions 全仓无样式 ⇒ 段落走浏览器默认；现已改用
+ * ln-dialog__head/__body/__actions，只留这两条本处专属（宽度 + 文件名行颜色/断行）。 */
+.save-conflict-dialog { width: min(520px, calc(100vw - 32px)); }
+.save-conflict-dialog__file { margin: var(--lake-space-md) 0 0; color: var(--lake-text-3); overflow-wrap: anywhere; }
+
+/* 删除确认对话框：表面/圆角/阴影/内距均来自 .ln-dialog（overlay.css 单一来源），这里只定宽度与入场。
+ * 260926：迁到 Overlay 原语（三段式 ln-dialog__head/body/actions）。 */
+.confirm-dialog { width: min(420px, 100%); transition: transform var(--lake-motion-panel) var(--lake-ease-standard), opacity var(--lake-motion-panel) var(--lake-ease-standard); }
+
+.confirm-dialog { opacity: 1; transform: translateY(0) scale(1); }
+
+@starting-style { .confirm-dialog { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+.error-banner { opacity: 1; }
+
+.error-banner > span { min-width: 0; overflow-wrap: anywhere; }
+
+.error-banner button { flex: 0 0 auto; padding: 3px 7px; border-radius: var(--lake-radius-sm); }
+
+@starting-style { .error-banner { opacity: 0; transform: translate(-50%, calc(-50% - 6px)); } }
+
+.tab-deleted-badge {
+  flex: none;
+  padding: 0 4px;
+  border-radius: var(--lake-radius-2xs);
+  /* 261112 UI 审计 17：回收站/云端已删除 = 可恢复态 ⇒ 与横幅/状态栏同用 pending 档；红只给失败/冲突。 */
+  background: var(--lake-status-pending-soft);
+  color: var(--lake-status-pending);
+  font-size: var(--lake-font-size-nano);
+  line-height: 1.5;
+}
+
+.settings-panel,
+.confirm-dialog {
+  border-color: var(--lake-neutral-veil-1);
+}
+
+/* ── 「保存为文档」目标弹窗（261112 task-91：AI 写作「生成文档」与日记「转为文档」共用的中性段）──
+ * 表面/三段式/内距来自 overlay.css 的 .ln-dialog（单一来源），这里只排「知识库 + 标题」两行表单。
+ * 候选只到笔记本这一层（分组/日记本由调用方用 core 判据过滤，弹窗不再二次过滤）。 */
+.publish-doc__body { display: flex; flex-direction: column; gap: var(--lake-space-xl); }
+.publish-doc__desc, .publish-doc__empty { margin: 0; color: var(--lake-text-3); font-size: var(--lake-font-size-body); }
+/* 表单行 = .ln-form__row，标签 = .ln-form__label；这里只留固定标签列宽与控件吃满。 */
+.publish-doc__row { margin: 0; }
+.publish-doc__label { flex: 0 0 64px; }
+.publish-doc__select { flex: 1 1 auto; }
+/* 标题输入：与知识库选择器共用 ln-text-field 外观，只是撑满行。 */
+.publish-doc__title { flex: 1 1 auto; min-width: 0; }
+.publish-doc__error { margin: 0; color: var(--lake-status-error, var(--lake-text-1)); font-size: var(--lake-font-size-body); }
+
+/* 261006：去掉单侧 3px 色条（craft floor 禁止的图案）；状态由 1px 主色描边 + 主色动作按钮表达。 */
+.quick-notes-toast { position: fixed; z-index: 760; top: calc(var(--topbar-height) + 12px); right: 24px; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 10px 12px; border: 0.5px solid color-mix(in srgb, var(--lake-accent) 28%, var(--lake-border-2)); border-radius: var(--lake-radius-md); color: var(--lake-text-1); box-shadow: 0 14px 34px var(--lake-shadow-color-4), 0 2px 8px var(--lake-shadow-color-3); font-size: var(--lake-font-size-tiny); }
+
+.quick-notes-toast button { display: inline-flex; align-items: center; gap: 4px; border: 0; color: var(--lake-accent-text); background: transparent; cursor: pointer; font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-semibold); }
+
+/* 小记工作台：身份色归入主 accent（原紫色身份随氛围渐变一并移除），一律由令牌派生 */
+.quick-notes-toast { background: var(--lake-bg-block); }
+
+/* P7-e: glass surfaces deleted — user decision is fully opaque; opaque surfaces are already provided by src/styles/overlay.css. */

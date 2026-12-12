@@ -1,0 +1,89 @@
+/* 亮色（默认）：品类标准（canon）——中性、克制、层次清楚。
+ * 261006（UI 刷新 Phase 2 · 用户定稿 canon）：表面拉开三级、边界收敛为一条细线、
+ * 文字对比提一档、accent 从"雾状板岩蓝"收成更明确的墨蓝；**间距/字号/几何一律不动**。 */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  /* 表面（三级：窗底 < 面板 < 抬升） */
+  --lake-bg-window: #e9edf3;
+  /* 261120 用户点单「都统一白色」：**启动层**底 = 纯白（boot 窗 / 首帧 / BrandLaunchMark 那一屏）。
+     只服务启动那一层，不改 app 正常窗口的 --lake-bg-window。 */
+  --lake-bg-launch: #ffffff;
+  --lake-bg-panel: #ffffff;
+  --lake-bg-canvas: #ffffff;
+  --lake-bg-block: #f0f3f7;
+  --lake-bg-raised: #ffffff;
+  --lake-bg-sunken: #eceef1;
+  /* 开关关态轨道（261116 用户验收：原 transparent 轨道在白卡上几乎看不见）——比 sunken 深一档才读得出是开关。 */
+  --lake-switch-off-track: #dde4ee;
+  /* 分组底衬 / 极浅灰通道（260929 多维表复刻云端）：比 panel 深一档、比 block 浅一档，
+   * 用来把「分组之间的通道」和白底卡片分开，不用于常规块面。 */
+  --lake-bg-subtle: #f7f9fc;
+  --lake-bg-hover: #e8edf4;
+  --lake-bg-press: #dfe6ef;
+  /* 文字 */
+  --lake-text-1: #1f2329;
+  --lake-text-2: #455166;
+  --lake-text-3: #566273;   /* 261104：辅助文字在导航、选中与按压面上按 AA 4.5 校验。 */
+  --lake-text-4: #8b93a1;   /* vs #fff 3.1:1 —— 元信息/占位（比旧值 #9aa1aa 的 2.6:1 更好） */
+  --lake-text-on-accent: #ffffff;
+  /* 边框 */
+  --lake-border-1: #d6dde7;
+  --lake-border-2: #e6ebf2;
+  --lake-border-strong: #bcc7d6;
+  /* 主色（261006 canon）：同一色相（222°）的墨蓝，从"雾状"收成明确锚点。
+   * 橙是**暖色主题专属**的身份色（见 themes/warm.css），亮/暗保持中性蓝。 */
+  --lake-accent: #3f5fa0;
+  --lake-accent-ink: #33497f;
+  --lake-accent-ink-hover: #3d558f;
+  --lake-accent-ink-press: #293c69;
+  --lake-accent-tint: #e1eafa;
+  --lake-accent-text: #33497f;
+  /* 状态色 */
+  --lake-status-sync: #2a6b80;
+  --lake-status-pending: #8f5f0e;
+  --lake-status-ok: #2b7350;
+  --lake-status-error: #b3382f;
+  --lake-status-sync-soft: #e7f1f3;
+  --lake-status-pending-soft: #f7f0e2;
+  --lake-status-ok-soft: #e8f2ec;
+  --lake-status-error-soft: #f8eae9;
+  /* 多维表「评分」星（260929）：**已选中**星的颜色，对齐云端语雀的金；未选中星走 --lake-border-strong。 */
+  --lake-rating-star: #ecaa06;
+  /* 选区 / 遮罩 / 滚动条 / 焦点 */
+  --lake-scrim: rgba(24,27,32,.28);
+  --lake-scrollbar-thumb: rgba(28,31,36,.22);
+  --lake-scrollbar-thumb-hover: #8c94a0;
+  --lake-focus-halo: rgba(28,31,36,.20);
+  /* 阴影 */
+  /* 261105：浮层仅保留近/远两层偏移阴影，去掉零偏移描边与大范围灰雾；卡片档不变。 */
+  --lake-shadow-card: 0 1px 2px rgba(16,24,40,.04), 0 6px 16px -8px rgba(16,24,40,.10);
+  --lake-shadow-popover: 0 4px 12px -4px rgba(16,24,40,.12), 0 12px 28px -12px rgba(16,24,40,.16);
+  --lake-shadow-dialog: 0 8px 20px -8px rgba(16,24,40,.16), 0 20px 48px -20px rgba(16,24,40,.20);
+  --lake-shadow-knob: 0 1px 2px rgba(16,24,40,.20);
+
+
+  /* ---- 过渡桥接：lakex 编辑器外围（设计 MIGRATION §3 批准的变量映射；选区色刻意不动） ---- */
+  --lakex-editor-background: var(--lake-bg-canvas);
+  --lakex-editor-background-primary: var(--lake-bg-block);
+  --lakex-editor-background-secondary: var(--lake-bg-block);
+  --lakex-editor-border-primary: var(--lake-border-1);
+  --lakex-editor-border-light: var(--lake-border-2);
+  --lakex-editor-text-body: var(--lake-text-1);
+  --lakex-editor-text-caption: var(--lake-text-3);
+  --lakex-editor-cursor: var(--lake-accent);
+  /* 阴影色 / 中性叠层 / 半透明遮罩（P7-d）：需要**保留方向**的阴影与叠层在这里取色，
+   * 字面量只允许出现在主题文件；使用处一律引用令牌。 */
+  --lake-shadow-color-1: rgba(0, 0, 0, .05);
+  --lake-shadow-color-2: rgba(0, 0, 0, .06);
+  --lake-shadow-color-3: rgba(16, 24, 40, .08);
+  --lake-shadow-color-4: rgba(16, 24, 40, .16);
+  --lake-shadow-color-6: rgba(0, 0, 0, .14);
+  --lake-shadow-color-7: rgba(0, 0, 0, .16);
+  --lake-neutral-veil-1: rgba(23, 25, 28, .12);
+  --lake-neutral-veil-2: rgba(23, 25, 28, .06);
+  --lake-neutral-veil-3: rgba(0, 0, 0, .14);
+  --lake-veil-soft: rgba(255, 255, 255, .48);
+  --lake-veil-open: rgba(255, 255, 255, .86);
+  --lake-hairline-soft: rgba(232, 234, 238, .55);
+}

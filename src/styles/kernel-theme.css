@@ -1,0 +1,181 @@
+/* 内核（lakex）主题变量集中映射表（260926 专项）。
+ *
+ * 为什么单独一个**未分层**文件（不在 @layer 里）：
+ *   内核把浅色 schema 的 --lakex-editor-* 作为 <style> 注入编辑器根（.lakex-default-theme{...}），
+ *   这条规则是**未分层**的；层叠里「未分层 > 任何 @layer」，写进 @layer 的变量桥永远压不过它 ——
+ *   深色下大纲/工具条/下拉取到的仍是浅色值（Phase 0.5 及后续多次踩坑的根因）。
+ *   放未分层 + 用 [data-theme=...] 提高特异性（0-2-0 > 内核的 0-1-0），即可正确覆盖。
+ *
+ * 值一律引用 --lake-* 令牌（不出现颜色字面量）。变量名 = 内核 schema 运行时实测的 53 个。
+ * 分三段是因为映射**不是主题无关的**：
+ *   ① dark + warm 共用：表面 / 边框 / 文字 / 主色 / 命名色板（值随主题令牌解析）；
+ *   ② 仅 dark：语义黑/白反相（浅色主题不能反相，黑必须保持近黑）；
+ *   ③ 仅 light：内核浅色 schema 的 theme 是绿 #00b96b、link 是亮蓝，须映射到我们 Q10 选的
+ *      规格 accent，否则浅色下"插入卡片"等图标是绿的。其余浅色值保持内核默认（本就接近）。
+ */
+
+/* ① dark + warm 共用 */
+[data-theme="dark"] .lakex-default-theme,
+[data-theme="dark"] .lake-editor-mount,
+[data-theme="warm"] .lakex-default-theme,
+[data-theme="warm"] .lake-editor-mount {
+  /* 表面 */
+  --lakex-editor-background: var(--lake-bg-canvas);
+  --lakex-editor-bg: var(--lake-bg-canvas);
+  --lakex-editor-background-primary: var(--lake-bg-panel);
+  --lakex-editor-background-primary-hover: var(--lake-bg-hover);
+  --lakex-editor-background-primary-hover-light: var(--lake-bg-hover);
+  --lakex-editor-background-secondary: var(--lake-bg-block);
+  --lakex-editor-background-tertiary: var(--lake-bg-block);
+  --lakex-editor-background-foreground: var(--lake-bg-panel);
+  --lakex-editor-overlay-background-tertiary: var(--lake-bg-hover);
+  --lakex-editor-background-focus: var(--lake-bg-block);
+  --lakex-editor-table-cell: var(--lake-bg-block);
+  --lakex-editor-code-background: var(--lake-bg-block);
+  --lakex-editor-column-background-highlight: var(--lake-bg-hover);
+  --lakex-editor-card-background-hover: var(--lake-bg-hover);
+  /* 边框 */
+  --lakex-editor-border-primary: var(--lake-border-1);
+  --lakex-editor-border-secondary: var(--lake-border-2);
+  --lakex-editor-border-light: var(--lake-border-2);
+  --lakex-editor-card-border-hover: var(--lake-border-strong);
+  --lakex-editor-card-border-selected: var(--lake-accent);
+  --lakex-editor-table-bar-active: var(--lake-accent);
+  --lakex-editor-table-scrollbar-thumb: var(--lake-scrollbar-thumb);
+  /* 文字 / 图标 */
+  --lakex-editor-text-color: var(--lake-text-1);
+  --lakex-editor-text-body: var(--lake-text-1);
+  --lakex-editor-text-caption: var(--lake-text-3);
+  --lakex-editor-text-disable: var(--lake-text-4);
+  --lakex-editor-text-link: var(--lake-accent);
+  --lakex-editor-text-link-hover: var(--lake-accent);
+  --lakex-editor-text-danger: var(--lake-status-error);
+  --lakex-editor-text-danger-light: var(--lake-status-error);
+  --lakex-editor-icon-primary: var(--lake-text-2);
+  --lakex-editor-icon-secondary: var(--lake-text-3);
+  /* 主色 / 选区 / 光标 */
+  --lakex-editor-color-theme: var(--lake-accent);
+  --lakex-editor-color-theme-light: var(--lake-accent-tint);
+  --lakex-editor-cursor: var(--lake-accent);
+  --lakex-editor-selection: var(--lake-select-bg);
+  /* 命名色板（内核用于文字色/高亮的预设色）→ 映射到语义色，保证暗底可读 */
+  --lakex-editor-color-blue1: var(--lake-accent-tint);
+  --lakex-editor-color-blue8: var(--lake-accent);
+  --lakex-editor-color-blue9: var(--lake-accent-text);
+  --lakex-editor-color-red1: var(--lake-status-error-soft);
+  --lakex-editor-color-red9: var(--lake-status-error);
+  --lakex-editor-color-yellow5: var(--lake-status-pending);
+  --lakex-editor-color-default: var(--lake-status-error);
+}
+
+/* ② 仅 dark：语义黑/白反相（深色下"黑"要变浅、"白"要变深；浅色主题不能反相） */
+[data-theme="dark"] .lakex-default-theme,
+[data-theme="dark"] .lake-editor-mount {
+  --lakex-editor-color-black: var(--lake-text-2);
+  --lakex-editor-color-black-f05: color-mix(in srgb, var(--lakex-editor-color-black) 5%, transparent);
+  --lakex-editor-color-black-f08: color-mix(in srgb, var(--lakex-editor-color-black) 8%, transparent);
+  --lakex-editor-color-black-f12: color-mix(in srgb, var(--lakex-editor-color-black) 12%, transparent);
+  --lakex-editor-color-black-f30: color-mix(in srgb, var(--lakex-editor-color-black) 30%, transparent);
+  --lakex-editor-color-black-f65: color-mix(in srgb, var(--lakex-editor-color-black) 65%, transparent);
+  --lakex-editor-color-white: var(--lake-bg-canvas);
+  --lakex-editor-color-white-f60: color-mix(in srgb, var(--lake-bg-canvas) 60%, transparent);
+  --lakex-editor-color-white-f90: color-mix(in srgb, var(--lake-bg-canvas) 90%, transparent);
+}
+
+/* ③ 仅 light：把内核浅色 schema 的主色/链接换成本项目规格 accent（Q10） */
+[data-theme="light"] .lakex-default-theme,
+[data-theme="light"] .lake-editor-mount {
+  --lakex-editor-color-theme: var(--lake-accent);
+  --lakex-editor-color-theme-light: var(--lake-accent-tint);
+  --lakex-editor-cursor: var(--lake-accent);
+  --lakex-editor-selection: var(--lake-select-bg);
+  --lakex-editor-text-link: var(--lake-accent);
+  --lakex-editor-text-link-hover: var(--lake-accent);
+  --lakex-editor-card-border-selected: var(--lake-accent);
+  --lakex-editor-table-bar-active: var(--lake-accent);
+}
+
+/* ③b 表格行列选区的「danger」token：内核给「悬停删除行/列」的预览条用它，并不是删除动作。
+   必须**主题无关且高于内核内联 schema**（内核在 .lakex-default-theme 上写 0-1-0 的未分层声明，
+   且位置就在编辑器根、比本文件更靠近使用点）。261210 只把它写进 ①（dark/warm）⇒ 浅色主题完全没生效，
+   261211 用户仍在浅色下看到红色选区；这里用 :root 抬到 0-2-0，light/dark/warm 一起覆盖。 */
+:root .lakex-default-theme,
+:root .lake-editor-mount {
+  --lakex-editor-table-bar-danger: color-mix(in srgb, var(--lake-accent) 35%, transparent);
+}
+
+/* ③c 表格行列选区的淡色覆盖层：旧实现移开鼠标后覆盖层会留在 DOM（261210 用户报障），
+   当时用 opacity:0 直接隐藏。内核 mouseleave 在 Electron 44 的表格 UI 里实测不派发（261211），
+   真正的收口是宿主侧 tableSelectionHighlightGuard 清理类名（否则残留类会让后续选中行全部变 danger 色）；
+   这里继续隐藏该层，避免任何残留色块。 */
+/* 用 :root 抬到 0-2-0 压过内核未分层 0-1-0 的 opacity:.08（不新增 !important）。 */
+:root .ne-table-highlight { opacity: 0; }
+
+/* ④ 例外：内核**固定工具栏最左边那个「+」**（插入特色卡片）不参与主题适配，永远保持内核品牌绿。
+ *
+ * 为什么需要单独一条：内核自己的规则（同样未分层、且它的 <style> 注入在编辑器根里，比本文件更晚生效）
+ *    .ne-ui-toolbar .ne-toolbar-widget .ne-ui-toolbar-insert-card .ne-icon-t-insert-card.ne-icon
+ *      { color: var(--lakex-editor-color-theme) }
+ * 而 ①/③ 把 --lakex-editor-color-theme 映射成了我们的 --lake-accent ⇒ 这个加号会跟着主题变蓝/变橙。
+ *
+ * 这里**只钉这一个图标**：不动 --lakex-editor-color-theme 本身，链接、光标、选区、表格高亮等
+ * 仍然照常做主题适配。用 :root 前缀把特异性抬到 0-6-0（内核那条是 0-5-0）—— 同特异性下后注入的
+ * 内核样式会赢，所以**不要**把它拆成等特异性的写法，也不要并入 ③ 的变量桥。
+ *
+ * ⚠️ 这是刻意的"不统一"：Lake 的绿加号是它的亮眼标志，也是"正文由 lakex 内核渲染"的可见证据
+ *    （260928 用户要求保留）。值走 --lake-kernel-brand-green（light/warm=#00B96B，dark=#2ED790），
+ *    仍然不出现颜色字面量。 */
+:root .ne-ui-toolbar .ne-toolbar-widget .ne-ui-toolbar-insert-card .ne-icon-t-insert-card.ne-icon,
+:root .ne-ui-toolbar .ant-btn .ne-ui-toolbar-insert-card .ne-icon-t-insert-card.ne-icon {
+  color: var(--lake-kernel-brand-green);
+}
+
+/* AI 面板打开时把**原生选区色**置透明（SelectionToolbar 会在编辑器挂载点加 .lake-ai-sel-hidden）：
+   面板一打开就屏蔽内核 `.ne-engine ::selection{background:var(--lakex-editor-selection)}`，
+   自绘高亮从那一刻起一直画 ⇒ 点进提问框时没有「原生高亮消失 → 自绘出现」的交接帧（用户 261003 要零闪烁）。
+   两个必须：① 写在**未分层**的本文件（层序里未分层普通声明压过所有分层普通声明，写组件 CSS 静默失效）；
+   ② **必须同时指到 `.ne-engine` / `.lakex-default-theme`**：CSS 变量取**最近祖先**，而内核运行时注入的
+   `<style>` 里 `.lakex-default-theme{--lakex-editor-selection:rgba(27,162,227,.2)}` 正挂在引擎元素上，
+   只写挂载点（(0,2,0) 但在外层）会被它按"就近"盖掉（261003 实测：点 AI 后两层叠加、颜色变深）。
+   这里 (0,2,0) 高于内核那条 (0,1,0) ⇒ 胜出，仍然不需要 !important。 */
+.lake-editor-mount.lake-ai-sel-hidden,
+.lake-ai-sel-hidden .ne-engine,
+.lake-ai-sel-hidden .lakex-default-theme { --lakex-editor-selection: transparent; }
+
+/* 全局文本选中：统一到主题令牌 --lake-select-bg（用户 261006：文档是主色变浅，多维表/表格/输入框却是固定深蓝）。
+   根因：内核自带的 antd 基底（vendor/lakex-doc-react/src/assets/antd.css → dist/style.css，import 进 legacy 层）
+   有一条裸的 ::selection{background:#1890ff}；它只被内核 .ne-engine ::selection（映射到同一主题令牌）覆盖，
+   于是文档跟主题、其它一律固定蓝。
+   写在未分层的本文件 ⇒ 未分层普通声明压过 legacy 层的它，不需要 !important 也不需要堆特异性；
+   内核那些 !important 的「卡片/表格用自绘选区、原生选区透明」规则仍然照常胜出（important 恒压 normal）。
+   color 用 inherit：与内核 .ne-engine ::selection 同口径，不把字色一起染蓝。 */
+/* 必须带 :root 提高一级特异性：dev 下 Vite 会把内核 antd 的
+ * `::selection{background:#1890ff}` 作为后注入的 style 排在后面；裸选择器同优先级会按顺序被它盖掉。
+ * 生产构建顺序不同，所以只在 dev 复现。内核自己的 !important 选区规则仍照常优先。 */
+:root ::selection { background: var(--lake-select-bg); color: inherit; }
+
+/* 内核自带 antd 基底有一条未分层的 `button { color: inherit }`；dev 下它后注入，
+ * 会盖掉 kit/legacy 分层里所有按钮的文字色（主按钮白字会被继承成正文色）。
+ * 这里只把这些语义色放回未分层，不碰背景/边框/状态；!important 仍留给内核自己。 */
+button.ln-btn { color: var(--lake-text-2); }
+button.ln-btn--primary { color: var(--lake-text-on-accent); }
+button.ln-btn--outlined, button.ln-btn--link { color: var(--lake-accent-text); }
+button.ln-btn--danger, button.ln-btn--danger-text { color: var(--lake-status-error); }
+/* 261125 用户裁决 7（审计 T-06）：primary+danger 实心危险组合的两态文字色 ——
+ * 默认白字须压过 button.ln-btn--danger 的红字（同为未分层，靠更高特异性），
+ * 按下翻 danger-soft 时文字随三件翻转回红字。 */
+button.ln-btn--primary.ln-btn--danger { color: var(--lake-text-on-accent); }
+button.ln-btn--primary.ln-btn--danger:active:not(:disabled) { color: var(--lake-status-error); }
+button.ln-btn--secondary { color: var(--lake-text-2); }
+button.ln-btn--ghost { color: var(--lake-text-2); }
+/* 261110 第二批按钮审计：原 7 条按旧类名（.quick-note-tag*）补钉，已随 chip / 勾选框 / 菜单行迁到 kit 原语
+   ⇒ 改指 ln-*（作用不变：把分层里的语义文字色放回未分层，否则内核 button{color:inherit} 会吃掉它）。 */
+button.ln-chip { color: var(--lake-text-2); }
+button.ln-chip.is-selected { color: var(--lake-fg-selected); }
+button.ln-chip--add { color: var(--lake-text-3); }
+button.ln-chip--danger.is-selected { color: var(--lake-status-error); }
+button.ln-check { color: var(--lake-text-on-accent); }
+
+/* 261014：这里原有 5 个为「选图标浮层复用内核表情面板」而钉的 --lakex-editor-* token（261013 加），
+ * 随该浮层改为自有面板（.ln-popover + components/ui/nodeIcon.css）一并**删除** —— 面板不再依赖内核 token，
+ * 而钉在 .ne-ui-unicode-emoji-panel 上的那几条会同时影响**文档里内核自己的**表情面板（用户 261014：互不影响）。 */

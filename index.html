@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- 261120 用户点单「都统一白色」：首帧色 = 纯白（与 boot.html / 主进程窗口底色一致；深色由 color-scheme 走）。 -->
+    <meta name="theme-color" content="#ffffff" />
+    <!-- 261115：声明支持明/暗（UA 自绘表面按 color-scheme 走；主题仍由 main.tsx 首帧前应用） -->
+    <meta name="color-scheme" content="light dark" />
+    <!-- 261115 A03：声明跟随 OS/浏览器文字缩放（字号令牌已改 rem；旧内核忽略该 meta 时行为不变） -->
+    <meta name="text-scale" content="scale" />
+    <!-- V5 §5.6：dev/prod 双 CSP，由 vite 插件 lakexAlipayLocal.transformIndexHtml 按 mode 注入（无 .env 依赖）；全部资源本地化 -->
+    <meta http-equiv="Content-Security-Policy" content="%VITE_CSP%" />
+    <title>LakexLocalNotes</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- 261103 P9：defer —— 不阻塞解析与首屏绘制；defer 脚本仍先于 module 脚本执行，内核按需读 window.CodeMirror。 -->
+    <script defer src="./vendor/cdn/as/g/larkgroup/lake-codemirror/7.1.3/CodeMirror.js"></script>
+    <script>window.KITCHEN_URL = "./vendor/lakex-doc/kitchen-iconfont.js";</script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

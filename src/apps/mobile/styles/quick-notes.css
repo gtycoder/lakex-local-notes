@@ -1,0 +1,136 @@
+
+.quick-note-emoji-panel__cats { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.quick-note-emoji-panel__cats::-webkit-scrollbar { display: none; }
+.quick-note-emoji-panel__cat { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; width: var(--mb-tap-min); height: var(--mb-tap-min); padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; color: var(--lake-text-2); font-size: var(--mb-emoji-cat-size); line-height: 1; }
+.quick-note-emoji-panel__cat.is-active { background: var(--lake-bg-block); color: var(--lake-text-1); }
+.quick-note-emoji-panel__search { display: none; }
+.quick-note-emoji-panel__search.is-open { display: block; }
+.quick-note-emoji-panel__search input { width: 100%; box-sizing: border-box; min-height: var(--mb-tap-min); padding: 0 12px; border: .5px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); background: var(--lake-bg-panel); color: var(--lake-text-1); font-size: var(--lake-font-size-body); outline: none; }
+.quick-note-emoji-panel__body { height: 40vh; overflow-y: auto; padding: 4px; border-radius: var(--lake-radius-sm); background: var(--lake-bg-block); }
+.quick-note-emoji-panel__grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.quick-note-emoji-panel__cell { display: flex; align-items: center; justify-content: center; height: var(--mb-tap-min); padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; font-size: var(--mb-emoji-glyph-size); line-height: 1; }
+.quick-note-emoji-panel__cell:active { background: var(--lake-bg-hover); }
+.quick-note-emoji-panel__empty { padding: 20px 8px; text-align: center; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+
+.quick-note-file-chip { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 8px 10px; border: .5px solid var(--lake-border-2); border-radius: var(--mb-radius); color: var(--lake-text-1); font-size: var(--lake-font-size-small); }
+
+/* 卡片预览（自研只读渲染，零内核实例）：块级结构 + 行内格式 + 媒体就地渲染 */
+.quick-note-preview { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+.quick-note-preview.is-collapsed { overflow: hidden; position: relative; }
+
+.quick-note-preview.is-collapsed::after { content: ""; position: absolute; inset: auto 0 0 0; height: 44px; background: linear-gradient(to bottom, transparent, var(--lake-bg-panel)); pointer-events: none; }
+
+.quick-note-preview-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 4px; border: 0; color: var(--lake-accent-text); background: transparent; font-size: var(--lake-font-size-tiny); cursor: pointer; }
+
+/* 261106 task-76/78：标签详情里的小记卡 —— 复用 .quick-note-preview，但**限高**；
+   渐隐**只在真溢出时**画（.is-clipped，组件按 scrollHeight > clientHeight + 2 判定），短内容不出现渐隐也不出现「展开」；
+   条目动作走**长按 / 右键动作菜单**（261119 用户裁决：× 已移除），卡片不放任何行内控件列。属新增交互形态（标签详情页），非覆盖叠层。 */
+.tag-quick-card { position: relative; max-height: 180px; overflow: hidden; }
+.tag-quick-card.is-clipped::after { content: ""; position: absolute; inset: auto 0 0 0; height: 36px; background: linear-gradient(to bottom, transparent, var(--lake-bg-window)); pointer-events: none; }
+.tag-quick-card.is-expanded { max-height: none; overflow: visible; }
+.tag-quick-card.is-expanded::after { content: none; }
+
+.quick-note-preview-paragraph { margin: 0; white-space: pre-wrap; }
+
+/* v2（261107）：内核/全局有一条未分层的 h1..h6 { color: rgba(0,0,0,.85) }，深色/纯黑下标题会发黑 ⇒
+   预览里的标题显式取文字色（class 选择器压过元素选择器，不新增 !important）。 */
+.quick-note-preview-heading { margin: 2px 0 0; font-size: var(--lake-font-size-bodyLg); color: var(--lake-text-1); }
+
+.quick-note-preview h1.quick-note-preview-heading { font-size: var(--lake-font-size-display); }
+
+.quick-note-preview h2.quick-note-preview-heading { font-size: var(--lake-font-size-title); }
+
+.quick-note-preview-list { margin: 0; padding-left: 22px; }
+
+.quick-note-preview-list li { margin: 1px 0; }
+
+.quick-note-preview-task { list-style: none; display: flex; align-items: flex-start; gap: 6px; margin-left: -18px; }
+
+.quick-note-preview-task input { margin-top: 4px; }
+
+.quick-note-preview-quote { margin: 0; padding: 4px 10px; border-left: 3px solid var(--lake-border-2); color: var(--lake-text-3); }
+
+.quick-note-preview-divider { width: 100%; margin: 4px 0; border: none; border-top: .5px solid var(--lake-border-2); }
+
+.quick-note-preview-image { display: block; width: auto; max-width: 100%; max-height: 460px; object-fit: contain; border-radius: var(--mb-radius); cursor: zoom-in; }
+
+.quick-note-preview-video { display: block; width: 100%; max-width: 420px; max-height: 260px; border-radius: var(--mb-radius); background: var(--lake-media-video); }
+
+.quick-note-preview-audio { width: 100%; max-width: 420px; height: 36px; }
+
+.quick-note-preview-unsupported { align-self: flex-start; padding: 4px 8px; border: .5px dashed var(--lake-border-2); border-radius: var(--mb-radius-sm); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* F-B/F-C/F-H（261119 平滑度审计）：首页小记列表卡预览 = **恒定槽位**（QuickNotePreview 的 slotFrame 模式）。
+   根因：列表投影不带正文 ⇒ 卡片先画 previewText 纯文本、正文到达再换富预览，两态高度不同 ⇒ 下方卡片位移
+   （F-B）；内核兜底的 Suspense fallback 又是第三种高度（F-C）。收口 = 外框几何只由槽决定，与内容无关：
+   · 文本卡槽 = 5 行摘要（行内 maxHeight 7.5em）；多图卡槽 = 折叠上限 220px **恒定**（图文到达只填内容不改框）；
+   · 占位与富预览同容器同排版（本类统一字号/行高）⇒ 纯文本卡两态逐像素同高；渐隐复用 .quick-note-preview.is-collapsed；
+   · 内核兜底：fallback 保留占位文本、外框只在正文到达时上一阶（折叠上限），内核落地不改外框（「单阶」）。
+   F-H：展开/收起 = 结构展开位移过渡（只走既有 motion 令牌）。 */
+.qn-preview-slot { overflow: hidden; font-size: var(--lake-font-size-small); line-height: 1.5; }
+/* 内容盒（槽宿主唯一子元素）：块间距与 .quick-note-preview 同款；独立成盒 ⇒ ResizeObserver 能看到异步内容长高（标签详情卡先例）。 */
+.qn-preview-slot > div { display: flex; flex-direction: column; gap: 6px; }
+.qn-preview-slot.is-animating { transition: height var(--mobile-duration-panel) var(--mobile-ease-out), max-height var(--mobile-duration-panel) var(--mobile-ease-out); }
+@media (prefers-reduced-motion: reduce) { .qn-preview-slot.is-animating { transition: none; } }
+
+/* 小记标签（261020）：候选标签从有效小记派生；本层只画移动端形态。
+ * 261030 用户点单「标签要有点着重」⇒ 对齐语雀 App：**浅灰绿实底 / 无边框 / 圆角 8 / 左右内距较宽 / 文字深灰**。
+ * 实底取 --lake-quick-tag-bg（移动端独有语义令牌，浅深两套见 theme/light.css · theme/dark.css），
+ * 不再用白底 + 0.5px 边（那是 .mb-tag 一类的徽标语义，不是小记标签）。 */
+.qn-tag-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px 0; }
+/* border: 0 必须显式写：.qn-tag 同时用在 <button>（卡片标签/筛选条）与 <span> 上，移动端没有全局 button reset，
+ * 删掉原来的 0.5px 边后 UA 默认边框会回来（侦察 C2.1 标出的翻车点）。左右内距走 --lake-space-lg(12)。 */
+.qn-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 180px; min-height: 28px; padding: 0 var(--lake-space-lg); border: 0; border-radius: var(--lake-radius-sm); color: var(--lake-text-1); background: var(--lake-quick-tag-bg); font-size: var(--lake-font-size-small); }
+/* 选中态**有意保留 accent**（--lake-bg-selected + --lake-fg-selected），不改灰绿：筛选条的选中项必须一眼可辨，
+ * 实底灰绿只表达「这是一条标签」，不承担选中语义。 */
+.qn-tag.is-selected { color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+.qn-tag.is-editable { padding-right: 4px; }
+.qn-tag__remove { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--lake-radius-xs); color: var(--lake-text-3); background: transparent; }
+.qn-tag__count { color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+.qn-tag-add { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 9px; border: .5px dashed var(--lake-ctl-border); border-radius: var(--lake-radius-sm); color: var(--lake-text-3); background: transparent; font-size: var(--lake-font-size-small); }
+.qn-card__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.qn-tag-filter-bar { display: flex; gap: 6px; padding: 8px var(--mb-page-pad) 4px; overflow-x: auto; scrollbar-width: none; }
+.qn-tag-filter-bar::-webkit-scrollbar { display: none; }
+.qn-tag-filter-bar .qn-tag { flex: 0 0 auto; }
+/* P2-D：筛选条 chip 是**可点按控件**，命中盒按触屏下限 --mb-tap-min(44) 给高度（卡内标签仍是展示型 28）。 */
+.qn-tag-filter-bar .qn-tag { min-height: var(--mb-tap-min); }
+/* 261030 贴边修复：正文列走 .mb-sheet__body--form（页内距 16 + 底部安全区），
+ * 这里只补列布局；行内距归 body 提供 ⇒ 行自己不再左右加 8（否则文字比标题多缩 8）。 */
+/* 261205 用户点单：默认高度拉高（min-height 撑起列表）；搜索/新建行默认收起（见 __search-toggle）。 */
+.qn-tag-sheet { min-height: min(62vh, 560px); max-height: min(82vh, 720px); }
+.qn-tag-sheet__search-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--mb-radius-sm); background: var(--mb-bg-secondary, transparent); color: var(--lake-text-3); font: inherit; font-size: var(--lake-font-size-small); }
+.qn-tag-sheet__body { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
+.qn-tag-sheet__input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.qn-tag-sheet__input { min-width: 0; }
+.qn-tag-sheet__input-row > button { min-width: 60px; min-height: var(--mb-tap-min); padding: 0 12px; border: 0; border-radius: var(--lake-radius-sm); color: var(--lake-accent-text); background: transparent; font-size: var(--lake-font-size-body); font-weight: 600; }
+.qn-tag-sheet__input-row > button:disabled { color: var(--lake-text-4); }
+.qn-tag-sheet__error { color: var(--lake-status-error); font-size: var(--lake-font-size-small); }
+.qn-tag-sheet__create, .qn-tag-sheet__item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--mb-tap-min); padding: 0; border: 0; border-radius: var(--lake-radius-sm); color: var(--lake-text-1); background: transparent; font-size: var(--lake-font-size-body); text-align: left; }
+.qn-tag-sheet__create { color: var(--lake-accent-text); }
+.qn-tag-sheet__item:disabled { color: var(--lake-text-4); }
+.qn-tag-sheet__item > span:first-child { flex: 1 1 auto; }
+.qn-tag-sheet__count { color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+.qn-tag-sheet__section { display: flex; align-items: center; gap: 6px; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.qn-tag-sheet__list { display: flex; flex-direction: column; }
+.qn-tag-sheet__empty { padding: 16px 8px; color: var(--lake-text-3); font-size: var(--lake-font-size-small); text-align: center; }
+
+/* 261105 标签管理（移动端）：行内 [置顶][名称][计数][更多] + 展开动作行；复用 qn-tag-sheet 面板骨架，不新建浮层。 */
+.qn-tag-manager__row { display: flex; align-items: center; gap: 6px; min-height: var(--mb-tap-min); }
+.qn-tag-manager__row.is-dragging { opacity: .55; }
+.qn-tag-manager__row.is-drop-before { box-shadow: inset 0 2px 0 var(--lake-accent); }
+.qn-tag-manager__row.is-drop-after { box-shadow: inset 0 -2px 0 var(--lake-accent); }
+
+/* ── 261110 A+B（接现有原语，不再新增视觉）──────────────────────────────
+ * 筛选入口 = kit 的 .mb-chip（打开 Sheet）+ .mb-btn--sm--ghost（标签管理）；
+ * 候选 = Sheet 内的 .mb-chip-row / .mb-chip（选中 is-on，与全站同一套选中三件套）；
+ * 标签管理行 = .mb-row 结构（图标/主区/箭头）。
+ * 本段只补**版式与边界**：长标签省略、数量 tabular、chips 区超高可滚（底部入口不被顶走）。 */
+/* 入口限宽：长标签名省略，右侧「管理」永远可点 —— 只在自己的容器上设原语变量，
+   不写 `.qn-filter-bar > .mb-chip`（跨所有权覆盖，primitives.test 门禁基线 = 0）。 */
+.qn-filter-bar { display: flex; align-items: center; gap: 8px; padding: 6px var(--mb-page-pad) 2px; --mb-chip-max: calc(100% - 96px); }
+/* 计数跟随 chip 文字色（选中时 inherit = 选中色），只降低一档不透明；单类规则 = 不跨所有权。 */
+.qn-num { flex: 0 0 auto; color: inherit; opacity: .75; font-variant-numeric: tabular-nums; }
+/* 候选很多时在 Sheet 内滚动；「标签管理」留在滚动区外，始终可见。
+   Sheet body 无横向内距 ⇒ chips 行自己补页内距（与头部标题同 16）。 */
+.qn-filter-sheet__chips { max-height: min(46dvh, 360px); overflow-y: auto; overscroll-behavior: contain; padding: 2px var(--mb-page-pad); --mb-chip-max: 46vw; }

@@ -1,0 +1,478 @@
+/* ===== 右侧大纲栏：与左侧同宽的常驻 activity rail + 悬停预览 ===== */
+
+/* ⚠️ 260923 W6：本文件也承载两条**无条件**的基础布局规则（下面的 .lake-editor-main 尺寸；
+   第 450 行 .ne-engine 的 padding-right = 56px 基础内距 + 大纲让位）——它们在
+   editor-outline-enhance=false（默认）时同样生效。这是有意的基础值（56px 见 app/editor.css），
+   不是"增强大纲关闭时的副作用"；搬家属洁癖（§3 #17），故仅在此标注归属。 */
+
+/* 编辑器挂载列：必须 flex:1 + min-width:0，否则内容最小宽度会把编辑器撑出主列 */
+.lake-editor-tab > .lake-editor-main {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+/* app-shell 网格：左 activity rail | 左目录 | 主区（右大纲 260922 起不占列）。
+ * 261125 S-07：栅格列定义已收拢至 styles/app/shell.css「壳层几何」app-shell 栅格多态块 ⑤（单一来源）。 */
+
+@media (min-width: 761px) {
+  .app-shell.outline-resizing,
+  .app-shell.outline-resizing .outline-sidebar,
+  .app-shell.outline-resizing .outline-sidebar__content {
+    transition: none;
+  }
+
+}
+
+/* 260922（A 方案）：大纲栏 = **编辑区内部的一块**。
+ * 它不再是 app-shell 的第 4 列，而是 .document-pane 的绝对定位子节点：
+ *  - 槽位 = pane 右缘、宽 `--outline-sidebar-width`；内容底边贴 pane 底；
+ *  - 顶边 = `--lake-editor-top`（运行时量出的「顶部停靠 chrome 底边」，见 src/hooks/useEditorTopVar.ts）
+ *    ⇒ 无论内核工具条换高/隐藏、将来是否浮动，面板都压不到它；
+ *  - 固定(docked) = pane 付右内推把正文推开（同一块表面）；悬停(collapsed+hovered) = 浮在正文上。
+ * 本栏本体只提供「槽位 + 层叠上下文」，交互全在 trigger / content 上。 */
+.outline-sidebar {
+  position: absolute;
+  top: 0;
+  /* 与内核原生大纲同一口径：整体右让 --lake-outline-clearance（13px），把垂直滚动条留在面板右侧、可拖可点
+     （原生：`.ne-ui-scrollbar-visible .ne-toc-sidebar { right: 15px }`）。 */
+  right: var(--lake-outline-clearance, 13px);
+  bottom: 0;
+  width: var(--outline-sidebar-width, 280px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  z-index: var(--lake-z-outline);
+  overflow: visible;
+  pointer-events: none;
+  background: transparent;
+}
+
+/* ── minimap：完全仿 .ne-toc-small-view（vendor lakex-doc.css 10762+）──
+ * 每条 22px 高 + 6px 间距；横线 2px，按 depth 定宽 24/16/12/8/4/2；选中用主题色。 */
+.toc-minimap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 10px 8px;
+  pointer-events: auto;
+}
+.toc-minimap__item {
+  display: block;
+  height: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-radius-hairline);
+  background: var(--lake-border-strong);
+  flex: 0 0 auto;
+  cursor: default;
+  /* 原生：item 高 22 + 下距 6，线在中部 ⇒ 上下各 10px */
+  margin: 10px 0;
+  width: 8px;
+}
+.toc-minimap__item--d1 { width: 24px; }
+.toc-minimap__item--d2 { width: 16px; }
+.toc-minimap__item--d3 { width: 12px; }
+.toc-minimap__item--d4 { width: 8px; }
+.toc-minimap__item--d5 { width: 4px; }
+.toc-minimap__item--d6 { width: 2px; }
+.toc-minimap__item.is-selected {
+  background: var(--lake-accent);
+}
+.toc-minimap__item:hover {
+  background: var(--lake-text-4);
+}
+
+/* ── 整边触发区：只承载 minimap ── */
+.outline-sidebar__trigger {
+  position: absolute;
+  z-index: 3;
+  /* 顶边跟随动态 chrome 底边（--lake-editor-top），不再写死 topbar+28 */
+  top: var(--lake-editor-top, calc(var(--breadcrumb-height) + var(--editor-toolbar-height)));
+  bottom: 0;
+  right: 0;
+  width: 39px;
+  pointer-events: auto;
+  cursor: default;
+  overflow: hidden;
+}
+/* 固定态：面板已占住右缘槽位、正文被推开，热区/缩略图收起
+   （否则会盖住编辑器滚动条与正文右缘的点击）。 */
+.outline-sidebar--docked .outline-sidebar__trigger { display: none; }
+
+/* ── 旧常驻 rail：视觉隐藏（只留触发层/桥） ── */
+.outline-sidebar__rail {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  pointer-events: none;
+}
+.outline-sidebar__rail .outline-sidebar__activity-button { display: none; }
+.outline-sidebar__rail-fill { display: none; }
+.outline-sidebar__bridge {
+  position: absolute;
+  z-index: 4;
+  top: var(--lake-editor-top, calc(var(--breadcrumb-height) + var(--editor-toolbar-height)));
+  left: 0;
+  bottom: 0;
+  width: 4px;
+  pointer-events: none;
+}
+
+/* ══ 大纲栏内部件 ══
+ * bridge / 触发层 / 内容面板 / 缩放手柄（无常驻 rail）。 */
+.outline-sidebar__activity-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 2px 0;
+  padding: 0;
+  border: 0;
+  color: var(--lake-text-3);
+  background: transparent;
+  transition: transform var(--lake-motion-press) var(--lake-ease-standard);
+}
+.outline-sidebar__activity-button:hover {
+  color: var(--lake-accent);
+  background: var(--lake-accent-tint);
+}
+.outline-sidebar__activity-button.active {
+  color: var(--lake-accent);
+  background: var(--lake-accent-tint);
+  box-shadow: inset 0 0 0 1px var(--lake-accent-tint);
+}
+.outline-sidebar__activity-button:active { transform: scale(.965); }
+.outline-sidebar__activity-button:focus-visible {
+  outline: var(--lake-focus-ring-width) solid var(--lake-accent-tint);
+  outline-offset: 2px;
+}
+/* 内容盒：顶 = 动态 chrome 底边，底 = pane 底；宽度 = aside 槽宽。
+ * 固定态由 pane 的 padding-right 把正文推开；收起悬停态是浮在正文上的浮层。
+ * z-index 必须高于触发器（缩略图，z=3）与桥（z=4）：**面板一出来就盖住缩略图**
+ * （用户 260922 报：悬浮大纲的右侧被缩略图横线压住）。收起态面板 visibility:hidden +
+ * pointer-events:none，不挡缩略图命中。 */
+.outline-sidebar__content {
+  position: absolute;
+  z-index: 5;
+  top: var(--lake-editor-top, calc(var(--breadcrumb-height) + var(--editor-toolbar-height)));
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  /* 显式高度：绝对定位 + height:auto 在 Chromium 下不会按 top/bottom 撑满（实测会被内容顶出视口） */
+  height: calc(100% - var(--lake-editor-top, calc(var(--breadcrumb-height) + var(--editor-toolbar-height))));
+  min-height: 0;
+  overflow: hidden;
+  /* 260923 收敛：内容面板的「面 / 边 / 影」默认值只在本文件定义一次，不再由 shell.css 的壳层材质兜底。
+     docked 只加左侧 1px 分隔线；收起悬停态覆盖为浮卡（圆角 + 卡片投影）。 */
+  background: var(--lake-bg-panel);
+  border: 0;
+  box-shadow: none;
+  opacity: 1;
+  transform: translateX(0);
+  /* 按 DESIGN Motion 规则 6：面/边/影与圆角瞬时切换，过渡只留入场/位移（261125 审计 R-02 遗留点）。 */
+  transition: opacity var(--lake-motion-slow) var(--lake-ease-standard), transform var(--lake-motion-slow) var(--lake-ease-standard), visibility var(--lake-motion-slow);
+}
+
+/* 收起：悬停整条 rail 后才以浮层方式预览，不挤压正文。 */
+.outline-sidebar--collapsed:not(.outline-sidebar--hovered) .outline-sidebar__content {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(10px);
+}
+
+/* 固定：面板占住 pane 右缘槽位、正文被 pane 的右内推挤开（与编辑区同一块表面）。 */
+.outline-sidebar--docked .outline-sidebar__content {
+  visibility: visible;
+  pointer-events: auto;
+  background: var(--lake-bg-panel);
+  border-left: 1px solid var(--lake-border-1);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.outline-sidebar__resize-handle {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.outline-sidebar__resize-handle::after {
+  content: "";
+  position: absolute;
+  top: 42%;
+  left: 4px;
+  width: 2px;
+  height: 48px;
+  border-radius: 999px;
+  background: transparent;
+  transform: translateY(-50%);
+  /* 按 DESIGN Motion 规则 6 删背景色过渡（状态切换瞬时；261125 审计 R-02 同口径、M-03 动效护栏存量清理）。 */
+}
+.outline-sidebar__resize-handle:hover::after,
+.outline-sidebar__resize-handle:focus-visible::after { background: var(--lake-accent); }
+.outline-sidebar__resize-handle:focus-visible { outline: none; }
+/* 收起且未悬停时父内容已不可命中；悬停预览时保留把手，行为与左侧浮层知识库一致。 */
+
+/* 移动端不显示右侧栏 */
+
+/* ===== 侧栏内部 ===== */
+/* 头部结构与视觉**完全复用目录栏**（Sidebar.tsx 的 .sidebar-toolbar-row / .sidebar-toolbar-title
+   / .list-heading，样式在 styles/shell.css）：此前大纲栏自写一套 header（无标题、内边距 0 4px 0 6px、
+   多一条 1px 下边框）⇒ 两栏头部不对齐、右栏像"无头面板"（260916 用户反馈"与整体明显不同"）。
+   这里只保留一处差异：大纲的图标常显（目录栏是 hover 才显图标）。 */
+.outline-sidebar__header .list-heading { opacity: 1; }
+
+/* 大纲头部图标与筛选输入行改用 dock 共享样式：.dock-icon-btn / .dock-filter-row
+   （260915 与目录栏对齐，避免两套视觉继续漂移；260916 第二档 S2 起这两个类在 `src/styles/shell.css`，
+   原 ui-polish.css 已按职责拆解并删除）。 */
+
+.outline-list {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--lake-space-sm) 0;
+}
+
+/* 滚动条外观统一由 src/styles/kit.css 的细滚动条规格集中控制（原 src/b3/layout.css 已随 W2 删除）。 */
+
+.outline-panel__empty {
+  padding: 16px 12px;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-small);
+  text-align: center;
+}
+
+/* ===== 条目 ===== */
+.outline-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  /* 261115 A03 步2 批3：大纲行 min-height（200% 下相邻行不再互压）。 */
+  min-height: 25px;
+  padding-right: var(--lake-space-md);
+  cursor: pointer;
+  white-space: nowrap;
+  border-left: 0;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-body);
+  font-weight: var(--lake-font-weight-medium);
+  /* 按 DESIGN Motion「不做装饰性过渡」删颜色/边框渐变，hover/选中改瞬时切换（261125 审计 R-02）。 */
+}
+/* 只用 background-color，避免盖掉内联的引导线（background-image）；C 微卡片 */
+.outline-item:hover {
+  color: var(--lake-text-1);
+  background: var(--lake-bg-hover);
+}
+/* 选中 = DESIGN「UI 选中」三件套（bg-selected 底 + fg-selected 字 + 600），与目录行/页签同语义；
+ * 左侧 3px 主色条已删（DESIGN Shapes 禁止 >1px 单侧色条；261125 用户裁决 4 / 审计 R-01）。 */
+.outline-item--selected {
+  color: var(--lake-fg-selected);
+  background: var(--lake-bg-selected);
+  font-weight: var(--lake-font-weight-semibold);
+  border-radius: 6px;
+}
+
+.outline-item__fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  border: none;
+  background: transparent;
+  color: var(--lake-text-3);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease;
+}
+.outline-item__fold.is-collapsed { transform: rotate(0deg); }
+.outline-item__fold:not(.is-collapsed) { transform: rotate(90deg); }
+
+/* 叶子行占位：与折叠箭头同宽，保证同级文本对齐 */
+.outline-item__fold-slot {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+
+.outline-item__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 级别标签：前四级使用明显的蓝/黄/绿/紫区分，后续层级使用辅助色。 */
+.outline-item__level {
+  flex-shrink: 0;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: var(--lake-radius-2xs);
+  /* 细节层 H3–H6 的默认外观（中性） */
+  color: var(--lake-text-3);
+  background: var(--lake-bg-block);
+  font-size: var(--lake-font-size-nano);
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+}
+/* 260923 融合版：结构层 H1–H3 用同一强调色做**渐变色阶**（20% → 13% → 7%，H1 最实、字重 700），
+   细节层 H4–H6 走上面的中性默认。色相只有强调色一个（不再彩虹），层级深浅由浓度表达；
+   全部由主题令牌派生 ⇒ 浅/深/暖自动跟随。 */
+.outline-item__level--1 { color: var(--lake-accent-text); background: color-mix(in srgb, var(--lake-accent) 20%, transparent); font-weight: 700; }
+.outline-item__level--2 { color: var(--lake-accent-text); background: color-mix(in srgb, var(--lake-accent) 13%, transparent); }
+.outline-item__level--3 { color: var(--lake-accent-text); background: color-mix(in srgb, var(--lake-accent) 7%, transparent); }
+
+/* ===== 展开到级别菜单 ===== */
+.outline-sidebar__level {
+  position: relative;
+  display: inline-flex;
+}
+
+/* 表面/定位/层序由标准 <Menu> 提供；这里只留内容尺寸。 */
+.outline-sidebar__level-menu {
+  display: flex;
+  flex-direction: column;
+  width: 132px;
+  padding: 4px;
+}
+
+.outline-sidebar__level-menu button {
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  font-size: var(--lake-font-size-tiny);
+  color: var(--lake-text-2);
+  background: transparent;
+  cursor: pointer;
+}
+.outline-sidebar__level-menu button:hover {
+  color: var(--lake-text-1);
+  background: var(--lake-accent-tint);
+}
+
+/* ===== 三栏卡片布局（260916 统一）=====
+ * 浮层（收起悬停）= 独立白卡（描边 + 圆角 + 投影）；
+ * 固定态 = 与正文区连成一体的"连体白卡"：右上角跟着正文 `.document-pane`（`12px 12px 0 0`）的
+ * 圆角、底部不圆、去掉四边描边，左侧只留一条 inset 分隔线（不占布局宽度）。
+ * 此前固定态也是「四角 12px 圆角 + 1px 描边 + 投影」的独立卡片 ⇒ 与正文并排看像一块游离白板、
+ * 且与左右两栏的几何都对不齐（260916 用户反馈"右边栏样式与整体明显不同"）。
+ * 注意：这段是本项目**最后加载**的大纲面板样式（基础层 styles/app/shell.css 的材质规则在它之前），
+ * 改面板外观只改这里就够，别在 outline.css 前部再加一份（会被这段覆盖）。 */
+.outline-sidebar--collapsed .outline-sidebar__content,
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content {
+  /* 卡片投影；面/边/圆角的唯一来源见下方「大纲轨 / 收起后悬停展开」段 */
+  box-shadow: var(--lake-shadow-card);
+}
+/* 260922 固定态**与悬停态同一个盒**：几何由上面的内容盒统一给（顶 = --lake-editor-top 动态、底 = pane 底），
+   这里只保留「不浮」的外观（面/分隔线/去投影）。用户 260922 定稿：两种形态都不能盖住工具栏。 */
+.outline-sidebar--docked .outline-sidebar__content {
+  position: absolute;
+}
+/* 大纲长列表：跳过视口外行的渲染（content-visibility） */
+.outline-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 26px;
+}
+
+/* Lake semantic outline layer: colors only (geometry/materials owned above). */
+.outline-sidebar__content,
+.outline-sidebar__panel { color: var(--lake-text-1); border-color: var(--lake-border-1); }
+.outline-sidebar__toolbar { color: var(--lake-text-2); border-color: var(--lake-border-1); }
+.outline-sidebar__header {
+  color: var(--lake-text-2);
+  border-color: var(--lake-border-1);
+  font-size: var(--lake-font-size-body);
+  font-weight: var(--lake-font-weight-semibold);
+}
+
+/* 收起（悬停预览）：盒几何完全由上方内容盒决定（顶 = --lake-editor-top、底 = pane 底），
+   这里只留过渡与「从触发条滑进面板」的走廊（宽窄共用）。 */
+.outline-sidebar--collapsed .outline-sidebar__content,
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content {
+  /* 按 DESIGN Motion 规则 6 去掉 box-shadow 过渡项、时长收进 --lake-motion-fast 档（261125 审计 R-02）。 */
+  transition: opacity var(--lake-motion-fast) var(--lake-ease-standard), transform var(--lake-motion-fast) var(--lake-ease-standard), visibility var(--lake-motion-fast) linear;
+}
+.outline-sidebar--collapsed:not(.outline-sidebar--hovered) .outline-sidebar__content {
+  pointer-events: none;
+}
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content,
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content * {
+  pointer-events: auto;
+}
+.outline-sidebar__content .outline-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.outline-sidebar__rail,
+.outline-sidebar__trigger,
+.outline-sidebar__content,
+.outline-sidebar__content .outline-item,
+.outline-sidebar__content .outline-item__fold {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 260922：大纲在编辑区里占的横向空间由它自己声明 —— 固定态把**正文**推开（面板宽），
+   收起/悬停态为 0（浮层覆盖）。--lake-outline-inset 由 desktopDerivedState 注入。
+   ★ 学内核原生大纲：让位只加在**正文块**上（原生 `ne-normal-toc .ne-engine > * { margin-right: 280px }`），
+   不要推 pane —— 推 pane 会把面包屑/内核工具条一起收窄，面板顶上就会出现一块空白缺口。
+   （56px 是我们原有的正文右内距，见 styles/app/editor.css；这里叠加大纲占位。） */
+@media (min-width: 761px) {
+  .document-pane .lake-editor-mount .ne-engine {
+    padding-right: calc(56px + var(--lake-outline-inset, 0px));
+  }
+}
+
+/* The panel becomes interactive as soon as the trigger is entered; delaying
+   opacity made the panel visually present but not reliably hit-testable. */
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+/* ── 大纲轨 / 收起后悬停展开（P7-b 漏搬；原 b3/layout.css）─────────────────
+ * 这两条决定「最右侧大纲轨」与「hover 展开的浮动大纲」的最终长相；漏搬后轨会掉回本文件里
+ * 更老的一套公式（描边/圆角不同、颜色偏亮一档），跨宽度看就是两种样式。 */
+.outline-sidebar__rail {
+  margin-top: 0;
+  padding-top: 0;
+  background: transparent;
+  border-right: 0;
+  border-left: 0;
+}
+.outline-sidebar--collapsed.outline-sidebar--hovered .outline-sidebar__content {
+  position: absolute;
+  left: auto;
+  right: 0;
+  width: 100%;
+  min-width: 0;
+  background: var(--lake-bg-panel);
+  border: 0;
+  border-radius: var(--lake-radius-md) 0 0 var(--lake-radius-md);
+  box-shadow: var(--lake-shadow-card);
+}

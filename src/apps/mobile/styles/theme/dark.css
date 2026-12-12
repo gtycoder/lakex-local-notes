@@ -1,0 +1,198 @@
+/* ── 移动端取色 · 深色 ─────────────────────────────────────────────────
+ * 取值来源 = 思源 midnight 主题（app/appearance/themes/midnight/theme.css，AGPL-3.0，署名见设置「关于」）——
+ * 用户 261117 定稿：深色档跟随浅色一起思源化（中性黑灰 + 蓝主色），仅换取值，布局与行为不变。
+ * P1 阶段曾逐字节等于桌面 themes/dark.css；261117 起为思源 midnight 映射。 */
+/* v2（261107）：纯黑（OLED）档 —— html[data-theme="dark"].oled 时覆盖画布/纸面/阴影。
+ * 只换取值，不改结构；默认深色不受影响。261117：玻璃/渐变同去材质（平涂）。
+ * 261118 P2-9 复核（对照 midnight 平涂化「渐变/光晕/玻璃残留清零」）：渐变（canvas 两端同值）、光晕
+ * （--mb-canvas-glow: transparent）、玻璃高光（--mb-glass-highlight: transparent）已清零；漏网一处 =
+ * --mb-glass-bg-bar 仍 96% 半透明 + backdrop blur（滚动顶栏毛玻璃）⇒ 改不透明 #0a0a0a，纯黑档平涂彻底。 */
+[data-theme="dark"].oled {
+  --mb-canvas-1: #000000;
+  --mb-canvas-2: #000000;
+  --mb-canvas-glow: transparent;
+  --lake-bg-window: #000000;
+  /* 启动底（深色档）= 纯黑：与同批白底浅色对称，深色下不会白闪。 */
+  --lake-bg-launch: #000000;
+  --lake-bg-panel: #0a0a0a;
+  --lake-bg-canvas: #0a0a0a;
+  --lake-bg-raised: #141414;
+  --lake-bg-block: #1a1a1a;
+  --lake-bg-sunken: #050505;
+  --lake-bg-subtle: #121212;
+  --mb-glass-bg: #0a0a0a;
+  --mb-glass-bg-bar: #0a0a0a;   /* 261118：96% 半透明 + blur = 玻璃残留 ⇒ 纯黑档改不透明 */
+  --mb-glass-border: rgba(255,255,255,.10);
+  --mb-glass-highlight: transparent;
+  --mb-shadow-card: 0 1px 2px rgba(0,0,0,.60), 0 2px 8px -4px rgba(0,0,0,.70);
+  --mb-shadow-float: 0 8px 24px rgba(0,0,0,.80);
+  --mb-shadow-bar: inset 0 -0.5px 0 rgba(255,255,255,.08);
+  --lake-border-1: #2c2c2c;
+  --lake-border-2: #1c1c1c;
+  --lake-border-strong: #454545;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  /* 表面（思源 midnight 分层：内容面 #1e1e1e / 块面 #2c2c2c / 外围 body #2e3236）。
+   * panel 与 canvas 同值（深色四种黑的教训，260926）；结构不随主题变，只换变量。 */
+  --lake-bg-window: #2e3236;
+  --lake-bg-launch: #2e3236;
+  --lake-bg-panel: #1e1e1e;
+  --lake-bg-canvas: #1e1e1e;
+  --lake-bg-block: #2c2c2c;
+  --lake-bg-raised: #262626;
+  --lake-bg-sunken: #171717;
+  /* 分组底衬 / 极浅灰通道：深色里「比 panel 亮一档」才是同一个语义。 */
+  --lake-bg-subtle: #242424;
+  --lake-bg-hover: rgba(255,255,255,.10);
+  --lake-bg-press: rgba(255,255,255,.16);
+  /* 小记标签实底（深色重绘；261117 跟随思源 tag 色语言 = primary 深底）：
+   * 文字 --lake-text-1、计数 --lake-text-3。 */
+  --lake-quick-tag-bg: #25344f;
+  /* 内核品牌绿在深色下使用 Lake dark schema，提升暗底对比度。 */
+  --lake-kernel-brand-green: #2ed790;
+  /* 「文档引用」卡插入面板图标的**深色重绘**（几何不动，只换调色板；浅色原值见 themes/base.css）。
+   * 口径：底框比 panel 亮一档（像个贴片）、文档面再亮一档、描边用浅墨（≠纯白，避免刺眼）、
+   * 高亮线提亮一档蓝、链接绿与 --lake-kernel-brand-green 同值。 */
+  --lake-note-ref-icon-tile: #242424;
+  --lake-note-ref-icon-tile-border: #3d3d3d;
+  --lake-note-ref-icon-page: #2c2c2c;
+  --lake-note-ref-icon-page-ink: #d7dae0;
+  --lake-note-ref-icon-fold: #3d3d3d;
+  --lake-note-ref-icon-rule: #8b93a1;
+  --lake-note-ref-icon-accent: #7fb2ff;
+  --lake-note-ref-icon-link: #2ed790;
+  --lake-note-ref-icon-knockout: #242424;
+  /* 「加密文本」卡插入面板图标（深色重绘；浅色原值见 src/mobile/theme/tokens.css）。 */
+  --lake-locked-text-icon-tile: #242424;
+  --lake-locked-text-icon-tile-border: #3d3d3d;
+  --lake-locked-text-icon-ink: #d7dae0;
+  /* 文字（思源 midnight on-background #dadada / on-surface #9aa0a6 为底，辅助两档按 AA 校准） */
+  --lake-text-1: #dadada;
+  --lake-text-2: #9aa0a6;
+  --lake-text-3: #8e9499;   /* vs #1e1e1e 5.4:1、vs #2c2c2c 4.55:1 —— AA 辅助文字（261118 复检：#8a9095 对块面 4.33:1 越界，提亮一档） */
+  --lake-text-4: #71777d;   /* vs #1e1e1e 3.7:1、vs #2c2c2c 3.1:1 —— 元信息/占位（有意 3:1 档；261118 复检：#6e747a 对块面 2.95:1 越界） */
+  --lake-text-on-accent: #ffffff;
+
+  /* ── 移动材质（261117 思源化：平涂 + 发丝线，去 v2 玻璃/渐变/光晕）──────── */
+  --mb-canvas-1: #1e1e1e;
+  --mb-canvas-2: #1e1e1e;
+  --mb-canvas-glow: transparent;
+  --mb-accent: var(--lake-accent);
+  --mb-accent-ink: var(--lake-accent-ink);
+  --mb-accent-soft: color-mix(in srgb, var(--mb-accent) 24%, var(--lake-bg-panel));
+  --mb-glass-bg: #1e1e1e;
+  --mb-glass-bg-bar: rgba(30,30,30,.96);
+  --mb-glass-border: rgba(255,255,255,.10);
+  --mb-glass-highlight: transparent;
+  --mb-shadow-card: 0 1px 2px rgba(0,0,0,.40), 0 2px 8px -4px rgba(0,0,0,.55);
+  --mb-shadow-float: 0 8px 24px rgba(0,0,0,.70);
+  --mb-shadow-bar: inset 0 -0.5px 0 rgba(255,255,255,.08);
+
+  /* 边框（思源 midnight --b3-border-color = #484848） */
+  --lake-border-1: #484848;
+  --lake-border-2: #383838;
+  --lake-border-strong: #5c5c5c;
+  /* 主色 = 思源蓝 #3575f0（midnight 同值）；文字蓝走 midnight link #8ab4f8 */
+  --lake-accent: #3575f0;
+  --lake-accent-ink: #3575f0;
+  --lake-accent-ink-hover: #2c66e0;
+  --lake-accent-ink-press: #2456c9;
+  --lake-accent-tint: rgba(53,117,240,.24);
+  --lake-accent-text: #8ab4f8;
+  /* 状态色（midnight 色相；文字档为深底可读档） */
+  --lake-status-sync: #78d4e4;
+  --lake-status-pending: #f2bd5c;
+  --lake-status-ok: #81c995;
+  --lake-status-error: #f28b82;
+  --lake-status-sync-soft: rgba(120,212,228,.14);
+  --lake-status-pending-soft: rgba(242,189,92,.14);
+  --lake-status-ok-soft: rgba(129,201,149,.14);
+  --lake-status-error-soft: rgba(242,139,130,.14);
+  /* 多维表「评分」星：深色底比浅色亮一档（同状态色处理），未选中星走 --lake-border-strong。 */
+  --lake-rating-star: #e8b339;
+  /* 选区 / 遮罩 / 滚动条 / 焦点（midnight mask / scroll / link 蓝光环） */
+  --lake-scrim: rgba(10,10,10,.50);
+  --lake-scrollbar-thumb: rgba(230,230,230,.20);
+  --lake-scrollbar-thumb-hover: #9aa0a6;
+  --lake-focus-halo: rgba(138,180,248,.28);
+  /* 阴影（midnight dialog-shadow 精神：更重的黑） */
+  --lake-shadow-card: 0 1px 2px rgba(0,0,0,.34), 0 6px 16px -8px rgba(0,0,0,.42);
+  --lake-shadow-popover: 0 4px 12px -4px rgba(0,0,0,.46), 0 12px 28px -12px rgba(0,0,0,.42);
+  --lake-shadow-dialog: 0 8px 24px rgba(0,0,0,.60);
+  --lake-shadow-knob: 0 1px 2px rgba(0,0,0,.45);
+
+
+  /* ---- 过渡桥接：lakex 编辑器外围（设计 MIGRATION §3 批准的变量映射；选区色刻意不动） ---- */
+  --lakex-editor-background: var(--lake-bg-canvas);
+  --lakex-editor-background-primary: var(--lake-bg-block);
+  --lakex-editor-background-secondary: var(--lake-bg-block);
+  --lakex-editor-border-primary: var(--lake-border-1);
+  --lakex-editor-border-light: var(--lake-border-2);
+  --lakex-editor-text-body: var(--lake-text-1);
+  --lakex-editor-text-caption: var(--lake-text-3);
+  --lakex-editor-cursor: var(--lake-accent);
+  /* 阴影色 / 中性叠层 / 半透明遮罩（P7-d，深色：更重的黑 + 更亮的叠层） */
+  --lake-shadow-color-1: rgba(0, 0, 0, .40);
+  --lake-shadow-color-2: rgba(0, 0, 0, .45);
+  --lake-shadow-color-3: rgba(0, 0, 0, .35);
+  --lake-shadow-color-4: rgba(0, 0, 0, .50);
+  --lake-shadow-color-6: rgba(0, 0, 0, .50);
+  --lake-shadow-color-7: rgba(0, 0, 0, .60);
+  --lake-neutral-veil-1: rgba(255, 255, 255, .14);
+  --lake-neutral-veil-2: rgba(255, 255, 255, .06);
+  --lake-neutral-veil-3: rgba(255, 255, 255, .10);
+  --lake-veil-soft: rgba(255, 255, 255, .06);
+  --lake-veil-open: rgba(255, 255, 255, .12);
+  --lake-hairline-soft: rgba(255, 255, 255, .07);
+}
+
+/* ── 移动端内核桥接 · 深色（P1 整块迁入；261117 跟随思源 midnight 中性化）────
+ * 编辑区（.lake-editor-mount / 内核 .lakex-default-theme）在深色下跟随 App 的中性黑灰分层，
+ * 不再各用一套冷灰蓝 —— 否则侧栏与正文区肉眼可辨不是一个色系。
+ * 只在这里放**取值**；组件级边界修仍在 src/mobile/editor-dark.css。 */
+[data-theme="dark"] .lake-editor-mount,
+[data-theme="dark"] .lakex-default-theme {
+  --lakex-editor-background: #1e1e1e;          /* = 画布 */
+  --lakex-editor-background-primary: #2c2c2c !important;  /* = 表面 */
+  --lakex-editor-background-foreground: #2c2c2c !important;
+  --lakex-editor-background-secondary: #242424;
+  --lakex-editor-background-tertiary: #333333;
+  --lakex-editor-background-focus: #2c2c2c;
+  --lakex-editor-background-primary-hover: #383838;
+  --lakex-editor-background-primary-hover-light: #323232;
+  --lakex-editor-border-light: #383838;
+  --lakex-editor-border-primary: #4a4a4a;
+  --lakex-editor-border-secondary: #383838;
+  --lakex-editor-card-background-hover: #2c2c2c;
+  --lakex-editor-card-border-hover: #4a4a4a;
+  --lakex-editor-card-border-selected: var(--lake-accent);
+  --lakex-editor-code-background: rgba(255, 255, 255, .06);
+  --lakex-editor-column-background-highlight: rgba(255, 255, 255, .04);
+  --lakex-editor-cursor: var(--lake-accent);
+  --lakex-editor-selection: rgba(53, 117, 240, .32);
+  --lakex-editor-table-bar-active: var(--lake-accent);
+  --lakex-editor-table-scrollbar-thumb: var(--lake-text-4);
+  --lakex-editor-text-body: #dadada;
+  --lakex-editor-text-caption: #9aa0a6;
+  --lakex-editor-text-color: #dadada;
+  --lakex-editor-text-danger: #f28b82;
+  --lakex-editor-text-disable: #6a6a6a;
+  --lakex-editor-text-link: #8ab4f8;
+  --lakex-editor-text-link-hover: #a7c7fa;
+  --lakex-editor-icon-primary: #d5d5d5;
+  --lakex-editor-icon-secondary: #9aa0a6;
+  --lakex-editor-overlay-background-tertiary: #333333;
+  --lakex-editor-color-black: #d5d5d5;
+  --lakex-editor-color-black-f05: rgba(213, 213, 213, .05);
+  --lakex-editor-color-black-f08: rgba(213, 213, 213, .08);
+  --lakex-editor-color-black-f12: rgba(213, 213, 213, .12);
+  --lakex-editor-color-black-f30: rgba(213, 213, 213, .30);
+  --lakex-editor-color-black-f65: rgba(213, 213, 213, .65);
+  --lakex-editor-color-theme: var(--lake-accent);
+  --lakex-editor-color-theme-light: var(--lake-accent-tint);
+  --lakex-editor-color-white: #131313;
+  --lakex-editor-color-white-f60: rgba(19, 19, 19, .60);
+  --lakex-editor-color-white-f90: rgba(19, 19, 19, .90);
+}

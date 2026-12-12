@@ -1,0 +1,234 @@
+/* 兼容层（P7-b 建立；260923 W2 起**双端共用**）：把原先由 src/b3/*.css 与 src/b3/siyuan.scss 提供的
+ * 规则收编到我们自己的文件里，值一律走 --lake-*。原 b3 文件已随 W2 整体删除。
+ * 这些规则源自 SiYuan（AGPL-3.0）；署名见设置页「关于 → 思源笔记 SiYuan」。
+ * 桌面在 src/styles/index.css 以 layer(legacy) 原位置导入。
+ * ⚠️ 移动端**不引本文件**（261012 P5 起）：移动端自有 mb-* 原语，DOM 里零 .b3-* / fn__* 类名。
+ *
+ * 两部分：
+ *  A. 承重的壳层几何：原先借住在 b3/layout.css（标签栏 fixed 定位/尺寸、活动轨 padding-top、页签 margin 等）
+ *  B. 组件版式（原思源类名已全部改名，261022）：.ln-list-item / .ln-label 与 ln-* 工具类
+ *     （值一律走 --lake-* 令牌）。261022 清掉全部思源类名：先删死规则/66 条 --b3-* 令牌，
+ *     再把 list/label/工具类改名 ln-*、按钮/输入迁到 kit 原语；本文件只留自有 ln-* 版式骨架。
+ */
+
+/* ══ A. 承重壳层几何（原 b3/layout.css） ══════════════════════════════ */
+.tab-bar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--topbar-height);
+  background: transparent;
+  border-bottom: 0;
+  z-index: var(--lake-z-topbar);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+}
+.tabbar-leading {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+/* 左侧按钮区与多标签区的分隔（261116 用户点单）：0.5px 竖线，高度对齐标签视觉行；
+   只在有标签时出现，避免空态多一条悬空线。 */
+.tabbar-divider {
+  flex: 0 0 auto;
+  align-self: center;
+  width: 0;
+  height: 14px;
+  margin: 0 var(--lake-space-xxs);
+  border-left: 0.5px solid var(--lake-border-strong);
+}
+.tab-items {
+  flex: 1 1 auto;
+  min-width: 0;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.activity-rail {  padding-top: var(--topbar-height);
+}
+/* .tab-item 的盒（高/内距/外边距）已收编到 styles/app/tabs.css 单一来源（260923）：
+   原先这里的 min-height:29px 会赢过 tabs.css 的 height，导致改顶栏高度时标签被裁。 */
+.workspace,
+.document-pane,
+.document-pane:has(> .multi-tab-editor) {
+  border-radius: var(--lake-radius-md) var(--lake-radius-md) 0 0;
+}
+
+/* ══ B. 思源组件类复刻（原 src/b3/siyuan.scss） ═══════════════════════ */
+
+/* 工具类（原 _function.scss）。261005 起 keep-alive 的非活动标签不再用它隐藏（改走 tabs.css 的
+   :is(...):not([data-active]) → opacity+visibility，保留布局尺寸），现在只用于一次性元素
+   （如表格编辑器的隐藏 file input）。 */
+.ln-spacer { width: 8px; display: inline-block; flex-shrink: 0; }
+.ln-w-200 { width: 200px; }
+.ln-flex-center { align-self: center; }
+.ln-ellipsis-block { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-kbd {
+  padding: 2px 4px;
+  border: 0.5px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-2);
+  background: var(--lake-bg-block);
+  font: 75% var(--lake-font-family-mono);
+  line-height: 1;
+}
+
+/* 列表与列表项（回收站 / 历史 / 小记索引共用） */
+.ln-list-panel { display: flex; flex-direction: column; }
+.ln-list-panel--background .ln-list-item { border-radius: var(--lake-radius-sm); }
+.ln-list-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 1px 8px;
+  padding: 4px 8px;
+  border-radius: var(--lake-radius-sm);
+  color: var(--lake-text-1);
+  line-height: 20px;
+}
+/* `.ln-list-item` 常被渲染成 <button>（同步历史快照、搜索结果等）：复位浏览器默认按钮边框/底色/居中。
+   用 :where(button) 与基础类保持同特异性，下方状态类（:hover/--focus/--selected）继续按顺序覆盖；div 行不受影响。 */
+:where(button).ln-list-item { border: 0; background: transparent; text-align: left; }
+.ln-list-item:hover { background: var(--lake-bg-hover); }
+.ln-list-item--focus { background: var(--lake-accent-tint); }
+/* 行文本单行省略（省略五件套）：261125 审计 S-06 从 app/quick-notes.css 的 scoped 规则收进原语内，
+   与 .ln-ellipsis / .ln-row__title 同构——标题超长就地省略，不横向滚动。 */
+.ln-list-item__text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ln-list-item__graphic { flex: 0 0 auto; display: inline-flex; align-items: center; }
+.ln-list-item__meta { flex: 0 0 auto; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+.ln-list-item__action {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--lake-radius-xs);
+  color: var(--lake-text-3);
+}
+.ln-list-item__action:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+.ln-list-item__action--warning { color: var(--lake-status-pending); }
+.ln-list-item--hide-action .ln-list-item__action { opacity: 0; }
+.ln-list-item:hover .ln-list-item__action,
+.ln-list-item--focus .ln-list-item__action { opacity: 1; }
+
+/* 表单标签行（设置面板） */
+.ln-label {
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  line-height: 20px;
+}
+.ln-label__text { margin-top: 4px; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); }
+
+/* ── ln-* 上下文变体（261125 审计 M-02 收编）───────────────────────────────────
+ * 各域对 ln-list-item / ln-label 家族的**上下文几何**：值域不同、不并入基座；收进本文件后
+ * 原语家族版式单一来源 = 本文件（primitives.test 主语位口径下，域文件不再从外面改原语几何）。
+ * 历史来源：app/panels.css（回收站/历史行）、app/quick-notes.css（小记索引行）、feature.css（设置标签）。 */
+/* 回收站 / 历史版本的行：把 .ln-list-item 的 8px 统一间距收到 4px（一行 6 个间隙 ⇒ 省 24px），
+ * 让「文档 · 时间」和「N 天后清除」徽标在默认宽度下都放得下（用户 261006：默认要能看到时间）。 */
+.history-list .ln-list-item { gap: 4px; }
+/* 回收站行整行可点（261112 task-89）：标题被「云端已删除（仅本地）」等徽标挤窄时，点行内任意位置都能预览。 */
+.trash-tree-node > .ln-list-item { cursor: pointer; }
+/* 回收站窄行文本保底（261112 task-89 真根因，活实例 9237 实测 rowW=287.5 / textW=0）：
+ * 不能用 min-width —— 文本带着 kit 的 .ln-ellipsis（kit 层 min-width:0），legacy 层的 min-width 永远被压掉；
+ * 改锁 flex-shrink:0 + basis 96px（与上方 .ln-list-item__text 的 flex:1 1 auto 同文件后声明胜出，宽栏仍会增长）。 */
+.trash-tree-node .ln-list-item__text { flex: 1 0 96px; }
+/* 小记索引行：meta（时间/字数）恒单行不折行；行渲染成 <button> 时吃满列宽（button 复位由上方 :where(button) 给）。 */
+.quick-note-index-main .ln-list-item__meta { flex: 0 0 auto; white-space: nowrap; }
+.quick-notes-index .ln-list-item { width: 100%; text-align: left; }
+/* 设置表单标签：说明文字比基座 micro 小一档（tiny）+ 紧行高（261007 表单行版式）。 */
+.settings-panel .ln-label__text { margin-top: var(--lake-space-xs); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-snug); }
+
+/* 侧栏面板几何 = 平面版（261125 用户裁决 S-02 / A，用户看图选定；原 b3/layout.css 的材质部分）。
+ * **面 / 边 / 影 / 圆角的唯一来源 = 本规则**（面板底 / border: 0 / 无影 / radius-md）：
+ * legacy 层内本文件后加载 ⇒ 同名压过 app/shell.css 的历史副本，那边的「卡片派」规则已随本裁决删除。
+ * margin 的唯一来源 = styles/app/shell.css 的 .sidebar.sidebar-docked —— 勿在本文件再写 margin
+ *（261017 踩过：本文件后加载会压掉那边的值）。 */
+.sidebar.sidebar-docked {
+  background: var(--lake-bg-panel);
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--lake-radius-md);
+}
+
+[data-theme="dark"] .sidebar.sidebar-docked,
+[data-theme="dark"] .outline-sidebar__content {
+  background: var(--lake-bg-panel);
+  border-color: var(--lake-border-2);
+}
+.app-shell.quick-notes-active .workspace,
+.app-shell.quick-notes-active .document-pane,
+.app-shell.quick-notes-active .document-pane:has(> .multi-tab-editor) {
+  border-radius: 0;
+}
+
+/* 注：.note-list 的横向不出滚动（原 b3/layout.css 的 overflow 形态）——只保真这一条，
+ * 行内距/圆角是 P5 有意的设计取值（见 chrome.css）。 */
+.note-list { overflow: hidden auto; }
+
+/* 设置页版式骨架（原 b3/siyuan/business/_config.scss）—— P7-b 首次删源时漏搬，
+ * 症状：.config-name 宽度从 510px 塌成 105px（设置行版式坏） */
+.config-group { margin: 0 0 24px; }
+.config-group:last-child { margin-bottom: 0; }
+.config-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 12px;
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-bodyLg);
+  font-weight: bold;
+}
+.config-title svg { width: 16px; height: 16px; color: var(--lake-text-3); }
+.config-items {
+  overflow: hidden;
+  border-radius: var(--lake-radius-md);
+  background-color: var(--lake-bg-block);
+}
+.config-items > .config-item:last-child,
+.config-items > .ln-label:last-child,
+.config-items > .config-block:last-child { border-bottom: 0; }
+/* 注：原先此处是思源的 `.config-items .ln-label__text { font-size: var(--lake-font-size-small) }`。
+ * 删掉思源层后该 不再存在 ⇒ **设置项说明终于可以按设计走小字号**
+ * （原「待移动端批次」阻塞项 ① 就此解除，见 HANDOFF）。 */
+.config-item { display: flex; align-items: center; }
+.config-item__main { flex: 1 1 auto; min-width: 0; }
+.config-item__ctl { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+/* 整块行的按钮组：JSX 里用了 11 处，此前却没有任何样式定义 ⇒ 间距/换行/对齐
+ * 全凭内联元素之间的空白字符，一排按钮贴在一起且宽度参差（260926 修）。 */
+.config-block__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lake-space-md); }
+/* 261116 用户验收（图3/图4）：整块行的动作组原来紧贴说明文字、且一律左起，读起来零散。
+ * 统一为「说明在左、可点操作与统计在右」—— 只作用于 .config-block 的直接子级；
+ * 嵌套在结果行（.checks）里的重试按钮保持左起，不跟着甩到右边。 */
+.config-block > .config-block__actions { justify-content: flex-end; margin-top: var(--lake-space-lg); }
+/* 261116：状态统计行（份数/上限/最新时间…）此前**没有任何样式**，几个 <span> 靠空白字符挤在一起。
+ * 与动作组同侧对齐，给显式间距与次级文字色。 */
+.config-stats { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--lake-space-md) var(--lake-space-lg); margin-top: var(--lake-space-sm); color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.config-name { color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+.config-block { padding: 16px 24px; border-bottom: 0.5px solid var(--lake-border-1); /* 261116 A03/400%：20px 写死会让 400% 字号的行盒仍只有 20 高（文字越出）。用 ratio 表达，100% 仍 = 20px。 */
+  line-height: calc(20 / 14 * 1em); }
+.config-block:last-child { border-bottom: 0; }
+.config-block__name { color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+.config-empty { padding: 24px 0; color: var(--lake-text-4); font-size: var(--lake-font-size-small); text-align: center; }
+
+/* 内核卡片渲染失败的兜底块（`lakeRuntime.ts` 的单卡错误边界 CardErrorBoundary）。
+ * 260928：原先内联 style + 颜色字面量，违反 AGENTS §3 #14「桌面 UI 禁止内联样式、颜色只走 --lake-*」；
+ * 这里收成一处类，双端共用（桌面 index.css / 移动 main.tsx 都 import 本文件）。 */
+.ne-card-error-fallback {
+  margin: var(--lake-space-md);
+  padding: var(--lake-space-xl);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-bg-block);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-small);
+}
+.ne-card-error-fallback-reason { margin-top: var(--lake-space-xs); opacity: .7; word-break: break-all; }

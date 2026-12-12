@@ -1,0 +1,38 @@
+/* Markdown 字段与 AI 字段（261004；261004-b 样式归位）。
+   原语优先：编辑·预览分段 = kit 的 .ln-segment；命令按钮 = bitable 既有 .bt-secondary / .bt-primary；
+   说明文字 = .bt-field-label-text；省略 = .ln-ellipsis。这里只留「单元格布局 + 预览排版」两类本域样式，
+   字号/间距/圆角/颜色一律走 --lake-* 令牌（不含任何字面量）。 */
+.bt-md-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+  /* 右缘给展开按钮留空隙（与文本格的 .bt-cell-input padding-right 同义，261004 用户指出「一个覆盖文字一个不覆盖」） */
+  padding-right: var(--lake-space-xxxl);
+}
+.bt-md-cell-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.bt-md-cell:hover .bt-expand-btn,
+.bt-md-cell:focus-within .bt-expand-btn {
+  display: inline-flex;
+}
+/* 展开面板头部：标题在左（.ln-ellipsis 截断），动作组自动贴右（auto 外边距吸收剩余空间） */
+.bt-md-expand-title {
+  font-weight: var(--lake-font-weight-medium);
+}
+.bt-md-expand-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-md);
+  margin-left: auto;
+}
+.bt-md-expand-preview {
+  overflow: auto;
+}
+.bt-md-expand-empty {
+  margin: 0;
+  color: var(--lake-text-4);
+}

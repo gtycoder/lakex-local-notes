@@ -1,0 +1,83 @@
+/* 暖色：与亮色同结构 + 暖中性面；**主色＝橙**（261006 用户定稿：橙色归「暖色」主题，
+ * 即它本来的身份色，替代原先那套"蓝色暖色"）。**间距/字号/几何一律不动**。
+ * ⚠️ 橙不能照搬原值：`#ff6a00` vs 白只有 2.87:1（连 UI 的 3:1 都不到）、实心钮上的白字 3.50:1
+ * ⇒ 保持色相、压深到可读：accent 4.12:1、ink 上的白字 5.43:1、text 6.01:1。 */
+[data-theme="warm"] {
+  color-scheme: light;
+  /* 表面（三级，暖灰） */
+  --lake-bg-window: #ece9e3;
+  --lake-bg-panel: #ffffff;
+  --lake-bg-canvas: #ffffff;
+  --lake-bg-block: #f4f3f0;
+  --lake-bg-raised: #ffffff;
+  --lake-bg-sunken: #ecebe8;
+  /* 开关关态轨道（同 light 口径，暖色相）。 */
+  --lake-switch-off-track: #e2ded6;
+  /* 分组底衬 / 极浅灰通道（同 A 槽位；见 light.css 说明） */
+  --lake-bg-subtle: #faf9f7;
+  --lake-bg-hover: #f1f0ed;
+  --lake-bg-press: #e9e8e4;
+  /* 文字 */
+  --lake-text-1: #1f2329;
+  --lake-text-2: #4e5969;
+  --lake-text-3: #5f6874;   /* 同 light（261012）：ink-3 ramp 深一档；暖底最严 warm-hover #f1f0ed 4.95 */
+  --lake-text-4: #8b93a1;   /* vs #fff 3.1:1 */
+  --lake-text-on-accent: #ffffff;
+  /* 边框 */
+  --lake-border-1: #dcd5ca;
+  --lake-border-2: #eae5dd;
+  --lake-border-strong: #c7bcac;
+  /* 主色（橙：与浅/深同一组值；暖色只靠暖中性面区分） */
+  --lake-accent: #d45500;
+  --lake-accent-ink: #b34900;
+  --lake-accent-ink-hover: #c24e00;
+  --lake-accent-ink-press: #993d00;
+  --lake-accent-tint: #ffeadb;
+  --lake-accent-text: #a8440a;
+  /* 状态色 */
+  --lake-status-sync: #2a6b80;
+  --lake-status-pending: #8f5f0e;
+  --lake-status-ok: #2b7350;
+  --lake-status-error: #b3382f;
+  --lake-status-sync-soft: #e7f1f3;
+  --lake-status-pending-soft: #f7f0e2;
+  --lake-status-ok-soft: #e8f2ec;
+  --lake-status-error-soft: #f8eae9;
+  /* 多维表「评分」星（260929）：**已选中**星的颜色，对齐云端语雀的金；未选中星走 --lake-border-strong。 */
+  --lake-rating-star: #ecaa06;
+  /* 选区 / 遮罩 / 滚动条 / 焦点 */
+  --lake-scrim: rgba(24,27,32,.28);
+  --lake-scrollbar-thumb: rgba(28,31,36,.22);
+  --lake-scrollbar-thumb-hover: #8c94a0;
+  --lake-focus-halo: rgba(28,31,36,.20);
+  /* 阴影 */
+  /* 261105：浮层仅保留近/远两层偏移阴影，去掉零偏移描边与大范围灰雾；卡片档不变。 */
+  --lake-shadow-card: 0 1px 2px rgba(28,31,36,.04), 0 6px 16px -8px rgba(28,31,36,.10);
+  --lake-shadow-popover: 0 4px 12px -4px rgba(28,31,36,.12), 0 12px 28px -12px rgba(28,31,36,.16);
+  --lake-shadow-dialog: 0 8px 20px -8px rgba(28,31,36,.16), 0 20px 48px -20px rgba(28,31,36,.20);
+  --lake-shadow-knob: 0 1px 2px rgba(28,31,36,.20);
+
+
+  /* ---- 过渡桥接：lakex 编辑器外围（设计 MIGRATION §3 批准的变量映射；选区色刻意不动） ---- */
+  --lakex-editor-background: var(--lake-bg-canvas);
+  --lakex-editor-background-primary: var(--lake-bg-block);
+  --lakex-editor-background-secondary: var(--lake-bg-block);
+  --lakex-editor-border-primary: var(--lake-border-1);
+  --lakex-editor-border-light: var(--lake-border-2);
+  --lakex-editor-text-body: var(--lake-text-1);
+  --lakex-editor-text-caption: var(--lake-text-3);
+  --lakex-editor-cursor: var(--lake-accent);
+  /* 阴影色 / 中性叠层 / 半透明遮罩（P7-d，C 亮橙：中性偏暖灰，不带青铜） */
+  --lake-shadow-color-1: rgba(28, 31, 36, .05);
+  --lake-shadow-color-2: rgba(28, 31, 36, .06);
+  --lake-shadow-color-3: rgba(28, 31, 36, .08);
+  --lake-shadow-color-4: rgba(28, 31, 36, .16);
+  --lake-shadow-color-6: rgba(28, 31, 36, .14);
+  --lake-shadow-color-7: rgba(28, 31, 36, .16);
+  --lake-neutral-veil-1: rgba(26, 29, 33, .12);
+  --lake-neutral-veil-2: rgba(26, 29, 33, .06);
+  --lake-neutral-veil-3: rgba(0, 0, 0, .14);
+  --lake-veil-soft: rgba(255, 255, 255, .50);
+  --lake-veil-open: rgba(255, 255, 255, .88);
+  --lake-hairline-soft: rgba(228, 230, 234, .55);
+}

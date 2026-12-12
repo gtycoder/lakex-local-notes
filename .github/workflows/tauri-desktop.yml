@@ -1,0 +1,94 @@
+name: tauri-desktop
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [tauri-rust-v2, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: LakexLocalNote-macos
+          - os: windows-latest
+            artifact: LakexLocalNote-windows
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install dependencies
+        run: npm ci
+      - name: Build frontend (required by tauri::generate_context!)
+        run: npm run build:web
+      - name: Rust tests
+        shell: bash
+        run: |
+          set +e
+          cargo test --manifest-path crates/lakex-core/Cargo.toml 2>&1 | tee rust-tests.log
+          status=${PIPESTATUS[0]}
+          exit $status
+      - name: Report Rust failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.existsSync('rust-tests.log') ? fs.readFileSync('rust-tests.log','utf8').slice(-6000) : 'no log';
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body: 'Rust test failure log:\n\n' + body
+            });
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Tauri desktop build
+        shell: bash
+        run: |
+          set +e
+          cargo build --manifest-path src-tauri/Cargo.toml 2>&1 | tee tauri-build.log
+          status=${PIPESTATUS[0]}
+          exit $status
+      - name: Report Tauri failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.existsSync('tauri-build.log') ? fs.readFileSync('tauri-build.log','utf8').slice(-6000) : 'no log';
+            await github.rest.repos.createCommitComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              commit_sha: context.sha,
+              body: 'Tauri build failure log:\n\n' + body
+            });
+      - name: Upload failure logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ matrix.os }}
+          path: |
+            rust-tests.log
+            tauri-build.log
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            src-tauri/target/debug/lakex-desktop
+            src-tauri/target/debug/lakex-desktop.exe
+            src-tauri/target/debug/bundle/**
+          if-no-files-found: warn

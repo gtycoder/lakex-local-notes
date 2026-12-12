@@ -1,0 +1,960 @@
+/* 自有组件库（kit 层，P4）—— 规格来源：设计包 COMPONENTS.md（14 件 / 六态 / 令牌依据）
+ *
+ * 命名：ln-*。早期刻意避开 legacy 已占用的名字（ln-dialog* / ln-tabs* / ln-toolbar* / ln-row2* /
+ *       ln-empty* / ln-close / badge / seg / checks / panel-title / config-*），加入时为**零视觉回归**。
+ *       此后按单一来源逐步收编，与现实一致的归属表（261125 审计 S-04 更新）：
+ *       本文件 = ln-tabs* / ln-toolbar* / ln-empty*（含 --idle，261125 自 components.css 收齐）；
+ *       仍留 legacy = ln-dialog*（dialog.css）、ln-row2* / ln-close / badge / checks / panel-title（components.css）、
+ *       config-*（compat.css）；seg 已随死实现删除（261125 S-05，现役段控件 = 本文件 .ln-segment）。
+ * 颜色一律走令牌（硬指标：颜色字面量只允许出现在 themes/*.css）。
+ * 焦点环统一：2px solid --lake-accent + offset 0（贴边单环）。动效只动 color/background/border-color/opacity/transform。
+ */
+
+/* ── 01 按钮（261110 用户定稿：4 语义 + 危险 + 链接 / 2 尺寸；桌面端；移动端下一轮对齐）─────
+ *   L1 primary   = 实心墨蓝（主操作）
+ *   L2 outlined  = 主题色框 + 主题色字（常用操作；原 --settings 收敛到这里）
+ *   L3 secondary = 中性框 + 次要字色（一般操作）
+ *   L4 ghost     = 无框次要灰字（更次要 / 取消 / 工具）
+ *   L4 link      = 无框主题色字（跳转 / 引导）
+ *   L5 danger    = 红字红框；配 --ghost / --danger-text = 纯红字
+ * 尺寸：默认 27（--lake-ctl-h）/ .ln-btn--compact 26（--lake-ctl-h-sm；261111 厚度 review：22 → 26）。
+ * 状态：default / hover / active / focus-visible / is-selected / disabled —— 六态口径见 docs/DESIGN.md。
+ */
+.ln-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: var(--lake-ctl-h);
+  padding: 0 11px;
+  border: 0.5px solid transparent;
+  border-radius: var(--lake-ctl-rad);
+  /* 基座 = L4 口径（无框次要灰字）：裸 .ln-btn 也有 hover，不再出现「点了没反应」。 */
+  color: var(--lake-text-2);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  font-weight: var(--lake-font-weight-medium);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--lake-motion-instant) var(--lake-ease-standard);
+}
+/* 261017 A 批：按压物理 = 半像素下沉 + 轻微收缩（只动 transform，不触发布局）。 */
+.ln-btn:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-text-1); }
+.ln-btn:active:not(:disabled) { transform: translateY(.5px) scale(.98); background: var(--lake-bg-press); }
+.ln-btn:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.ln-btn:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+/* L1 主操作：实心墨蓝 + 白字。 */
+.ln-btn--primary { color: var(--lake-text-on-accent); background: var(--lake-accent-ink); }
+.ln-btn--primary:hover:not(:disabled) { background: var(--lake-accent-ink-hover); color: var(--lake-text-on-accent); }
+.ln-btn--primary:active:not(:disabled) { background: var(--lake-accent-ink-press); }
+/* L2 常用：主题色框 + 主题色字（不填色）。 */
+.ln-btn--outlined { border-color: var(--lake-accent); color: var(--lake-accent-text); }
+.ln-btn--outlined:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-accent-text); }
+.ln-btn--outlined:active:not(:disabled) { background: var(--lake-bg-press); }
+/* L3 一般：中性框 + 次要字色。 */
+.ln-btn--secondary { border-color: var(--lake-ctl-border); color: var(--lake-text-2); }
+.ln-btn--secondary:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-text-1); }
+.ln-btn--secondary:active:not(:disabled) { background: var(--lake-bg-press); }
+/* L4 无框：显式列出，便于检索与文档（视觉 = 基座）。 */
+.ln-btn--ghost { border-color: transparent; color: var(--lake-text-2); }
+.ln-btn--ghost:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-text-1); }
+/* L4b 链接：无框 + 主题色字（跳转/引导，不当成「次要灰字」）。 */
+.ln-btn--link { border-color: transparent; color: var(--lake-accent-text); }
+.ln-btn--link:hover:not(:disabled) { background: var(--lake-bg-hover); color: var(--lake-accent-ink); }
+/* L5 危险：红字红框；配 ghost / danger-text = 纯红字。 */
+.ln-btn--danger { color: var(--lake-status-error); border-color: color-mix(in srgb, var(--lake-status-error) 40%, transparent); }
+.ln-btn--danger:hover:not(:disabled) { background: var(--lake-status-error-soft); }
+.ln-btn--danger.ln-btn--ghost, .ln-btn--danger-text { border-color: transparent; color: var(--lake-status-error); }
+.ln-btn--danger-text:hover:not(:disabled), .ln-btn--danger.ln-btn--ghost:hover:not(:disabled) { background: var(--lake-status-error-soft); }
+/* L1×L5 组合（261125 用户裁决 7 / 审计 T-06）：破坏性主按钮 = 实心危险（红底白字，确认框「删除」）；
+ * 按下翻 danger-soft（底/字/边三件翻转）。与移动端 .mb-btn--primary.mb-btn--danger 同一模型（两端同模型）。 */
+.ln-btn--primary.ln-btn--danger,
+.ln-btn--primary.ln-btn--danger:hover:not(:disabled) { background: var(--lake-status-error); border-color: transparent; color: var(--lake-text-on-accent); }
+.ln-btn--primary.ln-btn--danger:active:not(:disabled) { background: var(--lake-status-error-soft); border-color: var(--lake-status-error); color: var(--lake-status-error); }
+/* 选中/切换态：同一套令牌，不给某一层另造视觉。 */
+.ln-btn--secondary.is-selected, .ln-btn--outlined.is-selected, .ln-btn--ghost.is-selected { color: var(--lake-fg-selected); background: var(--lake-bg-selected); border-color: var(--lake-accent); font-weight: var(--lake-font-weight-semibold); }
+.ln-btn--secondary.is-selected:hover:not(:disabled), .ln-btn--outlined.is-selected:hover:not(:disabled), .ln-btn--ghost.is-selected:hover:not(:disabled) { background: var(--lake-bg-selected-hover); }
+/* 紧凑尺寸（22）：只缩高度与内距，不换视觉。 */
+.ln-btn--compact { height: var(--lake-ctl-h-sm); padding: 0 9px; }
+/* 图标占位稳定、垂直居中；沿用调用方尺寸，不增加按钮或内容行高。 */
+.ln-btn > svg, .ln-iconbtn > svg, .ln-segment__item > svg { display: block; flex-shrink: 0; }
+
+/* ── 分隔条（左右分栏 / 知识库侧栏共用**唯一**实现）────────────────────────
+ * 本层只定「外观与交互」，**定位由各站点自己给**（站点在各自层里写 position/inset，属性不重叠，
+ * 不构成层压层）：分栏把手贴在分栏边界（零宽 flex 项），侧栏把手贴侧栏右缘（absolute 10px）。
+ * 命中带与药丸都用伪元素 ⇒ 不占任何布局宽度，**不改变既有分栏几何**。 */
+.ln-split-handle { cursor: col-resize; touch-action: none; z-index: 3; }
+.ln-split-handle::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 10px;
+  transform: translateX(-50%);
+}
+.ln-split-handle::after {
+  content: "";
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 2px;
+  height: 48px;
+  border-radius: var(--lake-radius-pill);
+  background: transparent;
+  transform: translate(-50%, -50%);
+
+}
+/* 261120：上下分栏（同一实现，只换轴向）—— 目录底部「已收起」分区的可拖拽分隔条。
+   横向命中区：上下各扩 4px、整宽；视觉标记：居中 48×2 短横。几何由调用方给（position: relative）。 */
+.ln-split-handle--horizontal { cursor: row-resize; }
+.ln-split-handle--horizontal::before {
+  top: -4px;
+  bottom: -4px;
+  left: 0;
+  right: 0;
+  width: auto;
+  transform: none;
+}
+.ln-split-handle--horizontal::after {
+  top: 50%;
+  left: 50%;
+  width: 48px;
+  height: 2px;
+  transform: translate(-50%, -50%);
+}
+.ln-split-handle:hover::after,
+.ln-split-handle:focus-visible::after { background: var(--lake-accent); }
+.ln-split-handle:focus-visible { outline: none; }
+.ln-split-handle.is-resizing::after { background: var(--lake-accent); }
+
+/* ── 02 图标按钮 ───────────────────────────────────────────── */
+.ln-iconbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--lake-ctl-h);
+  height: var(--lake-ctl-h);
+  padding: 0;
+  border: 0;
+  border-radius: var(--lake-ctl-rad);
+  color: var(--lake-text-3);
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--lake-motion-instant) var(--lake-ease-standard);
+}
+.ln-iconbtn:hover { color: var(--lake-text-1); background: var(--lake-bg-hover); }
+.ln-iconbtn:active:not(:disabled) { background: var(--lake-bg-press); transform: scale(.94); }
+.ln-iconbtn:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.ln-iconbtn:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-iconbtn:disabled:hover { background: transparent; }
+.ln-iconbtn.is-selected { color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+.ln-iconbtn.is-selected:hover:not(:disabled) { background: var(--lake-bg-selected-hover); }
+.ln-iconbtn--compact { width: var(--lake-ctl-h-sm); height: var(--lake-ctl-h-sm); border-radius: var(--lake-ctl-rad-sm); }
+/* 悬停用**主色淡底**（目录栏那一排按钮的既有观感：中性底「显得没反应」，用户 260914 定过）。
+   这是「图标按钮」的第二个正式变体 —— 不要再另起一套类名。 */
+.ln-iconbtn--accent:hover:not(:disabled) { color: var(--lake-accent-text); background: var(--lake-accent-tint); }
+.ln-iconbtn--accent.is-selected { color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+.ln-iconbtn--accent.is-selected:hover:not(:disabled) { background: var(--lake-bg-selected-hover); }
+/* 危险动作图标钮（删除类）：**不是第二种危险长相** —— 与 .ln-btn--danger-text 同一套令牌口径
+（红字 + 红柔底只在 hover），只是换成图标钮的圆形/方形容器；用来收编此前散在 feature CSS 里的
+三份「危险图标钮」写法（卡片删除 :hover、标签管理行删除 :hover、批量删除常红）。 */
+.ln-iconbtn--danger { color: var(--lake-status-error); }
+.ln-iconbtn--danger:hover:not(:disabled) { color: var(--lake-status-error); background: var(--lake-status-error-soft); }
+
+/* ── 00 单行省略（工具类）─────────────────────────────────────
+   260930 审计：同一套「装不下就省略号」在 14 处各写了一遍（多维表标题/单元格、移动端、状态栏、页签…）。
+   宽度/弹性（flex）属于各处的**布局**，仍留在各自的业务规则里。 */
+.ln-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 图片「填满容器并裁切」（260930 审计：4 处各写一遍；尺寸/圆角等各自的约束仍留在业务规则里）。 */
+.ln-imgfill { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* ── 03 列表与列表项 ───────────────────────────────────────── */
+.ln-list { display: flex; flex-direction: column; overflow: auto; }
+.ln-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--lake-ctl-h);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--lake-ctl-rad);
+  color: var(--lake-text-1);
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  text-align: left;
+  cursor: pointer;
+
+}
+.ln-row__icon { flex: 0 0 auto; color: var(--lake-text-3); }
+.ln-row__title { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ln-row__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  opacity: 0;
+
+}
+.ln-row:hover { background: var(--lake-bg-hover); }
+.ln-row:hover .ln-row__actions, .ln-row:focus-within .ln-row__actions, .ln-row.is-selected .ln-row__actions { opacity: 1; }
+.ln-row:active { background: var(--lake-bg-press); }
+/* 260930 大统一：「选中行/l类目」在 4 处各写了一遍这套三元组（accent-text + accent-tint + 600）。
+   这里连同 legacy 选择器收成一处；legacy 仍作 JSX 钩子（chrome 的页签溢出菜单行 / 设置面板左侧导航）。 */
+.ln-row.is-selected,
+.tab-switcher-item.active,
+.settings-panel .settings-nav-item.active,
+.ln-menu__item:hover,
+.ln-menu__item.is-selected,
+.top-menu > button:hover,
+.context-menu > button:hover,
+.context-menu-item:hover,
+.context-menu-submenu > button:hover:not(:disabled),
+.create-menu > button:hover:not(:disabled) { color: var(--lake-fg-selected); background: var(--lake-bg-selected); font-weight: var(--lake-font-weight-semibold); }
+/* 261017 Q3：选中项再 hover 时给专用档（原先「选中行 hover 无反馈」；普通 hover 仍走 --lake-bg-hover）。 */
+.ln-row.is-selected:hover,
+.tab-switcher-item.active:hover,
+.ln-menu__item.is-selected:hover { background: var(--lake-bg-selected-hover); }
+.ln-row.is-disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-row--notebook { min-height: calc(var(--lake-ctl-h) + 2px); }
+/* 行内「可点主区」（标题区）：撑满、透明、左对齐；行本身负责 hover/选中，这里只做命中与排版。
+ * 261110 审计：AI 写作历史行/小记行这类 <button> 曾各写一份 button 复位，统一到这一件。 */
+.ln-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ln-row__main:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+/* 单行横排变体（图标 + 标题 + 元信息同一行，如标签空间两条目录/聚合行）：复位与竖向主区同源，只换排布。 */
+.ln-row__main--row { flex-direction: row; align-items: center; gap: var(--lake-space-sm); }
+.ln-row__indent { flex: 0 0 auto; }
+
+/* ── 04 菜单 / 右键菜单 ────────────────────────────────────── */
+/* .ln-menu 容器（表面/定位）已并入 src/styles/overlay.css 单一来源（260926）。 */
+/* 260930 审计：菜单项在 overlay.css 里另有一整套 legacy 选择器（顶栏下拉 / 右键菜单 / ＋菜单），
+   与这里的规格几乎逐条相同 ⇒ **收编成这一处**（JSX 仍用 legacy 类名，几何/配色只有这一份）。
+   历史口径：`.ln-menu__item` 是「自有组件库」的正式件，legacy 那几个是历史 JSX 契约。 */
+.ln-menu__item,
+.top-menu > button,
+.context-menu > button,
+.context-menu-item,
+.context-menu-submenu > button,
+.create-menu > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--lake-ctl-h);
+  padding: 0 8px;
+  border: 0;
+  /* 同心圆角：菜单表面 10（--lake-radius-md）+ 内距 6（--lake-space-sm）⇒ 内层 = 10 − 6 = 4。
+     原为紧凑控件圆角 6：悬停/选中底色在四角与菜单外缘的留白不匀（角上窄、边上宽）。 */
+  border-radius: var(--lake-radius-2xs);
+  color: var(--lake-text-1);
+  background: transparent;
+  font-family: inherit;
+  /* 261110 用户试调：空间下拉项与触发器一起抬到 14。注意这是**共用原语**（顶栏下拉 / 右键菜单 / ＋菜单同一身份）
+     ⇒ 全仓菜单项一起变 14；若只想动空间下拉，要另立变体（当前不做，保持单一来源）。 */
+  font-size: var(--lake-font-size-body);
+  text-align: left;
+  cursor: pointer;
+
+}
+.ln-menu__item:active,
+.top-menu > button:active,
+.context-menu > button:active,
+.context-menu-item:active,
+.create-menu > button:active { background: var(--lake-bg-press); }
+.ln-menu__item:focus-visible,
+.top-menu > button:focus-visible,
+.context-menu > button:focus-visible,
+.context-menu-item:focus-visible,
+.create-menu > button:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: -2px; }
+.ln-menu__item.is-disabled,
+.top-menu > button:disabled,
+.context-menu > button:disabled,
+.context-menu-item.is-disabled,
+.context-menu-submenu > button:disabled,
+.create-menu > button:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-menu__item.is-disabled:hover,
+.top-menu > button:disabled,
+.context-menu > button:disabled,
+.context-menu-item.is-disabled:hover,
+.context-menu-submenu > button:disabled,
+.create-menu > button:disabled { background: transparent; font-weight: inherit; }
+.ln-menu__item--danger,
+.context-menu > button.danger,
+.context-menu-item.danger { color: var(--lake-status-error); }
+.ln-menu__item--danger:hover,
+.context-menu > button.danger:hover,
+.context-menu-item.danger:hover { color: var(--lake-status-error); background: var(--lake-status-error-soft); }
+.ln-menu__check { flex: 0 0 auto; width: 16px; color: var(--lake-accent-text); }
+.ln-menu__label { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.ln-menu__hint { flex: 0 0 auto; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-regular); }
+.ln-menu__sep { height: 1px; margin: 5px 0; background: var(--lake-border-2); }
+.ln-menu__sub { position: relative; }
+.ln-menu__submenu { position: absolute; top: -6px; left: calc(100% + 4px); }
+
+/* ── 05 对话框 / 抽屉 ────────────────────────────────────────
+ * 261112 Q1（审计 03 P2-a）：本层曾定义 .ln-modal*（5 条）与 .ln-drawer*（3 条）——**全仓零调用**，
+ * 且与浮层单一来源重复（对话框 = overlay.css 的 .ln-dialog + Overlay.tsx；Design 只写 .ln-dialog）。
+ * 按 261006 删 .ln-toast 的同一条判据删除（需要时从 git 历史取回）；新增对话框请用 .ln-dialog。 */
+
+/* ── 06 提示条 ───────────────────────────────────────────────
+ * 261006 Phase 2.2：`.ln-toast` 全仓**零调用**（同步提示走 .sync-toast、删除撤销走 .quick-notes-toast、
+ * 底部提示走 .document-notice-toast，各自是既有实现）⇒ 作为死原语删除。需要时从 git 历史取回。 */
+/* ── 07 输入框 / 搜索框 ───────────────────────────────────── */
+.ln-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* 261115 A03 步2：输入容器改 min-height —— 200% 字号时文字不被 27px 竖切；100% 下几何不变。 */
+  min-height: var(--lake-ctl-h);
+  padding: 0 9px;
+  /* 输入类用「控件静息边」：比分隔线更明确 —— 输入框在浅底上必须看得见（261006 v2 原语）。 */
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-ctl-rad);
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+
+}
+.ln-input:hover { border-color: var(--lake-border-strong); }
+.ln-input:focus-within { border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.ln-input:disabled, .ln-input.is-disabled { background: var(--lake-bg-sunken); color: var(--lake-text-4); }
+.ln-input__icon { flex: 0 0 auto; color: var(--lake-text-3); }
+.ln-input__field { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; }
+.ln-input__field::placeholder { color: var(--lake-text-4); }
+.ln-input__clear { flex: 0 0 auto; }
+.ln-input--search .ln-input__field { padding-left: 0; }
+.ln-input.is-invalid { border-color: var(--lake-status-error); }
+.ln-input::selection, .ln-input__field::selection { background: var(--lake-select-bg); }
+
+/* ── 08 下拉选择 ───────────────────────────────────────────── */
+.ln-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 140px;
+  /* 261116 A03/400%：min-height —— 400% 字号下触发器随文字长高，不再把值竖向裁掉。 */
+  min-height: var(--lake-ctl-h);
+  padding: 0 8px;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-ctl-rad);
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+
+}
+.ln-select:hover { border-color: var(--lake-border-strong); }
+/* 261006：字段类控件的「聚焦/展开」统一成同一套信号 —— 主色边 + 2px 柔光环（与 .ln-input:focus-within 一致），
+   不再叠加 1px 主色边 + 2px 硬描边三重用。 */
+.ln-select[aria-expanded="true"],
+.ln-select:focus-visible { outline: 0; border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.ln-select:disabled { background: var(--lake-bg-sunken); color: var(--lake-text-4); cursor: default; }
+.ln-select__value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.ln-select__chevron { flex: 0 0 auto; color: var(--lake-text-3); }
+/* 261006 Phase 2.2：下拉的**弹层**（不再用系统弹层）。列表落在 .ln-menu 表面里，
+ * 选项复用 .ln-menu__item（高度/圆角/悬停/选中）——同一交互语义只有这一套。
+ * 列表必须是 flex 列 + 选项 100% 宽：否则按钮按内容收缩成小块「药丸」，悬停/选中只有一小截。
+ * 勾选位改**靠右绝对定位**：不再在左侧预留 16px，标签从 8px 起排，读起来是左对齐的一列。 */
+.ln-select__list { display: flex; flex-direction: column; min-width: 100%; max-height: min(320px, 60vh); overflow: auto; }
+.ln-select__item { position: relative; width: 100%; padding-right: 26px; white-space: nowrap; }
+.ln-select__item .ln-menu__check { position: absolute; right: 8px; top: 50%; width: 14px; transform: translateY(-50%); }
+
+/* ── 08b 原生下拉（A13，261115 试点 / 261116 推广）──────────────────
+ * 只服务 components/ui/NativeSelect.tsx（经 AdaptiveSelect 接在桌面全部 13 个下拉调用点：
+ * 设置页 6 + AI 4 + 正文字号 + 发布目标知识库 + 资源类型）。
+ * appearance: base-select 让弹层回到作者 CSS（::picker(select)），于是「原生弹层不可控」
+ * 这条自研理由不再成立；不支持的内核由 baseSelectSupported() 退回 .ln-select。
+ * 不写 .ln-select 前缀：那是按钮触发器（display:inline-flex + 固定高），套在 <select> 上会打架。 */
+.ln-select--native {
+  appearance: base-select;
+  /* 261116：base-select 的内部内容默认贴顶（UA 给 <select> 的是 display:flex + align-items:normal ⇒ 内部
+     button 被拉满高度，其文字/箭头按行盒贴顶排），实测值/箭头比盒子中心高约 4–5px。这里必须显式居中，
+     与自研 .ln-select（inline-flex + align-items:center）同几何；min-height 保留 A03/400% 的随字号长高。 */
+  align-items: center;
+  min-width: 140px;
+  min-height: var(--lake-ctl-h);
+  padding: 0 8px;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-ctl-rad);
+  background: var(--lake-bg-canvas);
+  color: var(--lake-text-1);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+}
+.ln-select--native:hover { border-color: var(--lake-border-strong); }
+.ln-select--native:focus-visible,
+.ln-select--native:open { outline: 0; border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.ln-select--native:disabled { background: var(--lake-bg-sunken); color: var(--lake-text-4); cursor: default; }
+.ln-select--native::picker(select) {
+  margin-top: 4px;
+  padding: 4px;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-ctl-rad);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+}
+.ln-select--native option {
+  padding: 6px 8px;
+  border-radius: var(--lake-radius-xs);
+  font-size: var(--lake-font-size-small);
+}
+.ln-select--native option:checked { color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+
+
+/* ── 08c 药丸开关 / 药丸操作（261116 用户裁决收原语）──────────────
+ * 单一来源：AI 助手与 AI 写作此前各写一份同几何的 pill（.ai-dialog__pill / .aiw-pill，
+ * 两个懒 chunk 独立加载）。药丸=「一排小开关/小操作」的交互语义，收进 kit 只此一份。
+ * 语义：默认中性描边；开态（aria-pressed=true 或 .is-on）= 主色字 + 淡主色底 + 主色边；
+ * 触屏/图标变体 = --icon（正方形，只放一个 14px 图标）。 */
+.ln-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lake-space-sm);
+  /* 261116 P1-1：固定 height 会在 200% 字号下裁字（A03 规则：含文字容器不得固定高）。
+     min-height 保留 100% 视觉（内容 15.6 < 28），放大字号时随内容长高。 */
+  min-height: 28px;
+  padding: 0 var(--lake-space-lg);
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-radius-pill);
+  background: transparent;
+  color: var(--lake-text-2);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+}
+.ln-pill:hover:not(:disabled) { background: var(--lake-bg-hover); }
+.ln-pill:focus-visible { outline: 0; border-color: var(--lake-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.ln-pill[aria-pressed="true"],
+.ln-pill.is-on { border-color: var(--lake-accent); background: var(--lake-bg-selected); color: var(--lake-fg-selected); }
+.ln-pill:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-pill--icon { width: 28px; padding: 0; }
+
+/* ── 08d 圆形发送 / 停止（261116 P1-2 收单一来源）──────────────
+ * AI 助手与 AI 写作原先各写一份逐字节相同的 32px 圆形发送钮（含 hover/active/disabled/--stop）。
+ * 这里收为 kit 原语 `.ln-send-circle`；过渡期同时命中两端既有类名（TSX 由并行线在改，本轮不动 TSX），
+ * TSX 加 `.ln-send-circle` 后删掉两段别名即可。
+ * token = L1 主操作（--lake-accent-ink / -hover / -press）；停止 = L5 的 status-error（按下仍红）。 */
+.ln-send-circle,
+.ai-dialog__send-circle,
+.aiw-send-circle { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--lake-radius-pill); background: var(--lake-accent-ink); color: var(--lake-text-on-accent); cursor: pointer; }
+:is(.ln-send-circle, .ai-dialog__send-circle, .aiw-send-circle):hover:not(:disabled) { background: var(--lake-accent-ink-hover); }
+:is(.ln-send-circle, .ai-dialog__send-circle, .aiw-send-circle):active:not(:disabled) { background: var(--lake-accent-ink-press); transform: scale(.96); }
+:is(.ln-send-circle, .ai-dialog__send-circle, .aiw-send-circle):disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-send-circle--stop,
+.ai-dialog__send-circle--stop,
+.aiw-send-circle--stop { background: var(--lake-status-error); }
+:is(.ln-send-circle--stop, .ai-dialog__send-circle--stop, .aiw-send-circle--stop):hover:not(:disabled),
+:is(.ln-send-circle--stop, .ai-dialog__send-circle--stop, .aiw-send-circle--stop):active:not(:disabled) { background: var(--lake-status-error); }
+
+/* ── 09 开关 ───────────────────────────────────────────────── */
+.ln-switch {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto; /* 固定尺寸：不随行内长说明被压缩（曾有开关被压扁变形） */
+  align-items: center;
+  /* 261116 用户验收：原 32×19 + transparent 轨道，关态远看几乎不可见（"没有辨识度"）。
+   * 改为 36×20 + 实体中性轨道（--lake-bg-sunken），关态也一眼是开关；开态仍是 accent 实心。 */
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-switch-off-track);
+  cursor: pointer;
+
+}
+.ln-switch__knob {
+  position: absolute;
+  left: 1.5px;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-raised);
+  box-shadow: var(--lake-shadow-knob);
+  /* 261017 A 批：滑块位移用 overshoot（实体回弹），不再是线性缓动。 */
+  transition: transform var(--lake-motion-press) var(--lake-ease-overshoot);
+}
+.ln-switch:hover { border-color: var(--lake-border-strong); }
+/* 261006：按压反馈改用 transform（scale），不再动画 width（布局属性动画会造成 thrash）。 */
+.ln-switch:active .ln-switch__knob { transform: scale(.92); }
+.ln-switch:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.ln-switch[aria-checked="true"] { background: var(--lake-accent); border-color: var(--lake-accent); }
+.ln-switch[aria-checked="true"] .ln-switch__knob { transform: translateX(16px); background: var(--lake-text-on-accent); }
+.ln-switch[aria-checked="true"]:active .ln-switch__knob { transform: translateX(16px) scale(.92); }
+.ln-switch:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+
+/* ── 10 徽章与标签 ─────────────────────────────────────────── */
+.ln-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  /* 261111 厚度 review：徽标/标签 18 → 22（与紧凑按钮同一厚度档，AI 写作输入卡的文档 chip 就是它）。 */
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-block);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-micro);
+  font-weight: var(--lake-font-weight-medium);
+  white-space: nowrap;
+}
+.ln-tag--status { min-height: 26px; }   /* 261111：状态徽标与紧凑按钮同档（22 → 26）。 */
+.ln-tag--sync { background: var(--lake-status-sync-soft); color: var(--lake-status-sync); }
+.ln-tag--pending { background: var(--lake-status-pending-soft); color: var(--lake-status-pending); }
+.ln-tag--ok { background: var(--lake-status-ok-soft); color: var(--lake-status-ok); }
+.ln-tag--error { background: var(--lake-status-error-soft); color: var(--lake-status-error); }
+.ln-tag--hoverable:hover { background: var(--lake-bg-hover); }
+/* ── 10b 筛选 / 标签 chip（桌面版 .mb-chip；261110 第二批按钮审计上收）────────────
+ * 语义 = 「一排可点的标签 / 筛选档」：小记标签条、卡片标签、筛选对话框（时间/类型/包含/排除）、
+ * 写作卡标签、属性面板「＋标签」、侧栏标签筛选。此前统一叫 .quick-note-tag / .quick-note-tag-add，
+ * 视觉与几何却写在 features 的 quick-notes.css 里（6 个屏共用一份、但属「feature 拥有原语」）。
+ * 现收为 kit 单一来源（与移动端 .mb-chip 同口径：桌面端下一轮也按同一模型）。
+ * 尺寸：默认 24（卡片 / 弹层 / 筛选条内）；--compact 22 与 ln-btn--compact 同档。
+ * 调用点只设容器变量（--ln-chip-height / --ln-chip-font-size / --ln-chip-max / --ln-chip-gap），
+ * 不写「.feature .ln-chip」覆盖（primitives.test.ts 基线 0）。 */
+.ln-chip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--ln-chip-gap, 4px);
+  min-width: 0;
+  max-width: var(--ln-chip-max, 180px);
+  min-height: var(--ln-chip-height, 26px);   /* 261111 厚度 review：chip 24 → 26，与紧凑按钮同档。261115 A03：改 min-height，200% 下不竖切。 */
+  padding: 0 9px;
+  border: 0.5px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-xs);
+  background: var(--lake-bg-panel);
+  color: var(--lake-text-2);
+  font-family: inherit;
+  font-size: var(--ln-chip-font-size, var(--lake-font-size-tiny));
+  font-weight: var(--lake-font-weight-regular);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ln-chip:hover { background: var(--lake-bg-hover); }
+.ln-chip:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+/* 选中：与 .ln-btn--secondary.is-selected 同一套语义令牌（底 / 字 / 主色边） */
+.ln-chip.is-selected { border-color: var(--lake-accent); color: var(--lake-fg-selected); background: var(--lake-bg-selected); }
+.ln-chip.is-selected .ln-chip__count { color: inherit; }
+.ln-chip:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.ln-chip__count { color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+/* 变体 1「添加」：虚线空槽（＋标签 / 新建） */
+.ln-chip--add { border-style: dashed; border-color: var(--lake-ctl-border); background: transparent; }
+/* 变体 2「排除」：筛选里的「排除」档，选中后走危险色（与其他删除/清空同一长相，见 DESIGN 的 L5） */
+.ln-chip--danger.is-selected { border-color: var(--lake-status-error); color: var(--lake-status-error); }
+/* 变体 3「展示」：整块不可点（带移除钮的标签），右侧留出移除钮位；移除钮本身用 .ln-iconbtn--compact */
+.ln-chip--static { padding-right: 4px; cursor: default; }
+.ln-chip--static:hover { background: var(--lake-bg-panel); }
+/* 紧凑档（22）：只缩高度与内距，不换视觉 */
+.ln-chip--compact { height: var(--lake-ctl-h-sm); padding: 0 7px; }
+
+/* ── 11 卡片 ─────────────────────────────────────────────────
+ * 261006 Phase 2.2：`.ln-card` 全仓**零调用**（设置页走 .config-* 骨架、多维表走 .bt-* 自己的卡）
+ * ⇒ 作为死原语删除。需要时从 git 历史取回。 */
+/* ── 12 气泡 ───────────────────────────────────────────────── */
+.ln-tip {
+  max-width: 260px;
+  padding: 3px 8px;
+  border-radius: var(--lake-radius-xs);
+  /* 261006：提示气泡**不跟主色走** —— 它是临时浮层，三套主题共用同一个深色表面
+   * （原先用 accent-ink，暖色主题下会变成棕橙，和"提示"这件事无关）。走主题无关令牌。 */
+  background: var(--lake-tooltip-bg);
+  color: var(--lake-tooltip-fg);
+  font-size: var(--lake-font-size-tiny);
+  line-height: var(--lake-line-height-snug);
+  z-index: var(--lake-z-tooltip);
+}
+.ln-tip__hint { margin-left: 6px; opacity: .72; }
+/* 长内容 hover 预览（Markdown / AI 字段 / 长文本的 title 预览）：同一固定表面，仅加宽 + 内部滚动。
+   261017：普通的 .ln-tip 是 260px 窄条，整段内容会被挤成一条竖长条（用户截图）。 */
+.ln-tip--wide {
+  max-width: 460px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 6px 10px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* 261006 Phase 2.2：全局 title 拦截器的表面（见 components/ui/NativeTitleTips.tsx）。
+   定位由 JS 实测后写 left/top，这里只锁「固定定位 + 不拦鼠标 + 顶层序」。 */
+.native-title-tip { position: fixed; pointer-events: none; }
+/* 261209 D3：组件级提示原语（components/ui/Tooltip.tsx）——表面仍复用 .ln-tip（不另造气泡）。
+   外层 .ln-tooltip-layer 只是 Overlay 的定位壳（不拦指针，视觉全在内层 .ln-tip）。
+   层序与入场由组件内联（overlay 层在 kit 之后，kit 层压不过 .ln-overlay-surface 的默认菜单动画）。 */
+.ln-tooltip-layer { pointer-events: none; }
+.ln-tip--tooltip {
+  pointer-events: none;
+  /* fallback 写 .15s 而不是裸毫秒值：kit 层一律走令牌（M-03）；等价时长，--lake-motion-quick 到位后自动让位。 */
+  animation: ln-tip-in var(--lake-motion-quick, .15s) var(--lake-ease-standard);
+}
+@keyframes ln-tip-in {
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ── 13 分段控件 ───────────────────────────────────────────── */
+.ln-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  /* 261110 用户定稿：分段控件整体加厚一档（轨道 27-1 → 27+3，段高 22 → 27），所有用例统一生效。 */
+  /* 261115 A03 步2 批2：轨道改 min-height，200% 下段高变高时外壳跟着长。
+     内距 2 → 1.5：段高 27 + 2×1.5 = 30 = 原固定高（探针实测 100% 仍 30，几何不变）；
+     若保留 2px，内容驱动高度会变成 31（+1px 真实位移）。 */
+  min-height: calc(var(--lake-ctl-h) + 3px);
+  padding: 1.5px;
+  border-radius: var(--lake-ctl-rad);
+  /* 261006 Phase 2.2 重绘：轨道用**下沉底**而不是块面底 —— 块面底在白面板上几乎看不见，
+     控件会读成「一行浮着的文字」。下沉一档后它才像一个「可切换的控件」。 */
+  background: var(--lake-bg-sunken);
+}
+.ln-segment__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--lake-ctl-h);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--lake-ctl-rad-sm);
+  background: transparent;
+  color: var(--lake-text-2);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+
+}
+.ln-segment__item:hover { color: var(--lake-text-1); }
+.ln-segment__item:active { background: var(--lake-bg-press); }
+.ln-segment__item:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.ln-segment__item.is-active { color: var(--lake-text-1); background: var(--lake-bg-raised); box-shadow: var(--lake-shadow-card); font-weight: var(--lake-font-weight-semibold); }
+
+/* ── 14 滚动条（细，全应用统一；P5 起逐容器接入） ──────────── */
+.ln-scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--lake-scrollbar-thumb) transparent; }
+.ln-scroll::-webkit-scrollbar { width: var(--lake-scrollbar-width); height: var(--lake-scrollbar-width); }
+.ln-scroll::-webkit-scrollbar-track { background: transparent; }
+.ln-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--lake-scrollbar-radius);
+  background: var(--lake-scrollbar-thumb);
+  background-clip: content-box;
+}
+.ln-scroll::-webkit-scrollbar-thumb:hover { background: var(--lake-scrollbar-thumb-hover); background-clip: content-box; }
+.ln-noscrollbar { scrollbar-width: none; }
+.ln-noscrollbar::-webkit-scrollbar { display: none; }
+
+/* ── 14b 滚动边缘渐隐（261017 B）────────────────────────────
+ * 7 档非线性 alpha 遮罩（28px，采样色见 themes/base.css 的 --lake-scroll-fade-*；
+ * 曲线对齐 y≈x^1.5，避免视网膜屏上的色阶断层）。
+ * 只在「确实还有内容被裁」的一侧显示：useScrollFade 打 data-fade-top/bottom；
+ * 到顶/到底自动归零，所以静止时不会把首/末行文字的边缘压暗。
+ * mask 只裁视觉，不改变滚动、命中区与布局。
+ * 接入点**只认这两个选择器**（新增列表把它加进来，不要在组件里另写一份 mask）：
+ * 下拉弹层 / 小记列表。用选择器而不是给 DOM 加工具类 —— 类名进 stylesnap 的 key，
+ * 加一个类会让 42 态基线整份失效；mask 不进快照 PROPS，所以这条路径是零基线成本的。
+ * 目录树（.note-list.tree-list）261022 按用户要求**不再渐隐**：目录需要一眼看清首/末行，别加回。 */
+.ln-select__list,
+.quick-notes-index {
+  --ln-fade-top: 0px;
+  --ln-fade-bottom: 0px;
+  mask-image: linear-gradient(to bottom,
+    transparent,
+    var(--lake-scroll-fade-05) calc(var(--ln-fade-top) * .15),
+    var(--lake-scroll-fade-15) calc(var(--ln-fade-top) * .30),
+    var(--lake-scroll-fade-30) calc(var(--ln-fade-top) * .45),
+    var(--lake-scroll-fade-50) calc(var(--ln-fade-top) * .60),
+    var(--lake-scroll-fade-70) calc(var(--ln-fade-top) * .75),
+    var(--lake-scroll-fade-85) calc(var(--ln-fade-top) * .87),
+    var(--lake-scroll-fade-100) var(--ln-fade-top),
+    var(--lake-scroll-fade-100) calc(100% - var(--ln-fade-bottom)),
+    var(--lake-scroll-fade-85) calc(100% - var(--ln-fade-bottom) * .87),
+    var(--lake-scroll-fade-70) calc(100% - var(--ln-fade-bottom) * .75),
+    var(--lake-scroll-fade-50) calc(100% - var(--ln-fade-bottom) * .60),
+    var(--lake-scroll-fade-30) calc(100% - var(--ln-fade-bottom) * .45),
+    var(--lake-scroll-fade-15) calc(100% - var(--ln-fade-bottom) * .30),
+    var(--lake-scroll-fade-05) calc(100% - var(--ln-fade-bottom) * .15),
+    transparent);
+}
+.ln-select__list[data-fade-top="1"],
+.quick-notes-index[data-fade-top="1"] { --ln-fade-top: 28px; }
+.ln-select__list[data-fade-bottom="1"],
+.quick-notes-index[data-fade-bottom="1"] { --ln-fade-bottom: 28px; }
+
+/* ── 15 表单行 ─────────────────────────────────────────────── */
+.ln-form { border-radius: var(--lake-radius-md); background: var(--lake-bg-block); padding: 10px 12px; }
+.ln-form__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 0;
+  border-radius: var(--lake-radius-sm);
+
+}
+.ln-form__row + .ln-form__row { border-top: 0.5px solid var(--lake-border-2); }
+.ln-form__row:hover { background: var(--lake-bg-hover); }
+.ln-form__row:active { background: var(--lake-bg-press); }
+.ln-form__row:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: -2px; }
+.ln-form__main { flex: 1 1 auto; min-width: 0; }
+.ln-form__label { color: var(--lake-text-1); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+.ln-form__desc { margin-top: 2px; color: var(--lake-text-3); font-size: var(--lake-font-size-micro); line-height: var(--lake-line-height-snug); }
+.ln-form__control { flex: 0 0 auto; width: 200px; display: flex; justify-content: flex-end; }
+.ln-form__row.is-disabled .ln-form__label, .ln-form__row.is-disabled .ln-form__desc { color: var(--lake-text-4); }
+.ln-form__group-title { margin: 0 0 6px; color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+
+/* ── 面板共享件（P5-g：回收站 / 历史 / 搜索 / 草稿恢复 共用；设计 03 / 13 / 06）──
+ * 这些类名同时出现在 .ln-dialog / .floating-dialog 里，且常与列表行原语叠用；
+ * 因为本层（kit）高于 legacy，普通规则即可胜出 —— **不需要改 TSX、也不需要 !important**。 */
+.ln-row2 {
+  padding: var(--lake-space-xs) var(--lake-space-sm);
+  border-radius: var(--lake-ctl-rad);
+  color: var(--lake-text-1);
+
+}
+.ln-row2:hover { background: var(--lake-bg-hover); }
+.ln-row2.ln-list-item--focus { background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+.ln-row2__main { gap: 2px; padding: 3px 0; line-height: var(--lake-line-height-snug); }
+.ln-row2__title { color: inherit; font-size: var(--lake-font-size-small); }
+.ln-row2__meta { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* ── 横向页签原语（260929 用户在多方案对比里选定「B 墨线 + 计数徽标」）──────────────
+ * 形态：文字 + 选中项变强调色 + **与文字等宽**的 2px 下划线（压在容器的 1px 分隔线上）；
+ *      数量从文案里拆出来放 `.ln-tabs__count` 徽标，选中时跟着变强调色（避免「已选 N 条记录」这种文案随数字跳动而重排）。
+ * 来历：这张脸 260926 曾被改成分段控件（选中项浮起白块）；260929 用户在多方案对比后重新选定墨线。
+ *      260929 当天回收站 / 历史 / 表单也全部迁入，过渡用的 `.ln-tabs--seg` 变体已删除。
+ * 结构：.ln-tabs > .ln-tabs__track[role=tablist] > .ln-tabs__item[role=tab][aria-selected]（+ 可选 .ln-tabs__count / .ln-tabs__action）。 */
+.ln-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  padding: 0 var(--lake-space-xl);
+  border-bottom: 0.5px solid var(--lake-border-2);
+}
+.ln-tabs__track { display: flex; flex: 1 1 auto; min-width: 0; gap: 18px; }
+.ln-tabs__item {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  min-width: 0;
+  gap: var(--lake-space-sm);
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+
+  /* 261006 Phase 2.2 重绘：静息态退到 text-3 —— 原先用 text-2 太深，一排页签看起来「个个都是当前项」；
+     退一档后，选中项的主色 + 墨线才真正跳出来。 */
+  color: var(--lake-text-3);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+  cursor: pointer;
+}
+.ln-tabs__item:hover { color: var(--lake-text-1); }
+.ln-tabs__item:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: -2px; }
+.ln-tabs__item.is-active {
+  color: var(--lake-fg-selected);
+  font-weight: var(--lake-font-weight-semibold);
+}
+.ln-tabs__item.is-active::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-accent);
+  transform-origin: 50% 50%;
+  animation: ln-indicator-in var(--lake-motion-fast) var(--lake-ease-standard) both;
+}
+/* 计数位：默认中性底，选中时跟强调色（数字用等宽数字，切换时不抖） */
+.ln-tabs__count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-block);
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-micro);
+  font-weight: var(--lake-font-weight-medium);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ln-tabs__item.is-active .ln-tabs__count { background: var(--lake-bg-selected); color: var(--lake-fg-selected); }
+/* 页签行右侧动作：高度按次级按钮档，并且**在页签行里垂直居中**（.ln-tabs 是 align-items:stretch，
+   不写 align-self 会被拉成整行高、文字贴着上下边）。261106 用户验收：动作回到页签行右侧并居中。 */
+.ln-tabs__action { align-self: center; height: var(--lake-ctl-h-sm); }
+
+.ln-toolbar { gap: var(--lake-space-md); padding: var(--lake-space-sm) var(--lake-space-xl) 0; }
+.ln-toolbar__info { color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+
+/* 空态（搜索 / 历史 / 回收站 / 设置通用）。261125 审计 S-04：components.css 的半定义（display/对齐 +
+   --idle 变体 + 图标尺寸）收进本块单一来源，.ln-empty* 全家族只此一处。 */
+.ln-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--lake-space-sm);
+  padding: var(--lake-space-huge) var(--lake-space-lg);
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+}
+.ln-empty--idle { padding: 56px 20px; }
+/* 261110 spike 第二批：空态图标统一 28（调用点此前 24/28 混用；CSS 覆盖 SVG 的 presentation 属性）。 */
+.ln-empty--idle svg { color: var(--lake-text-4); width: 28px; height: 28px; }
+/* 261110 spike 第二批（借 Astryx EmptyState 的三级层级）：标题升到 body(14)、说明升到 tiny(12)，
+   标题与说明之间的间距 = sm(6)。 */
+.ln-empty strong { color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-semibold); }
+.ln-empty small { font-size: var(--lake-font-size-tiny); }
+
+/* ── 输入框（P5-h：设计 07 / 08）────────
+ * `.ln-text-field` = 原生 input 框；`.ln-input` = 带图标/清空按钮的包裹层（见 07 节）。桌面专属层。 */
+.ln-text-field {
+  height: var(--lake-ctl-h);
+  padding: 0 9px;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-ctl-rad);
+  color: var(--lake-text-1);
+  background: var(--lake-bg-canvas);
+  font-family: inherit;
+  font-size: var(--lake-font-size-small);
+
+}
+.ln-text-field:hover { border-color: var(--lake-border-strong); }
+.ln-text-field:focus {
+  border-color: var(--lake-accent);
+  box-shadow: 0 0 0 2px var(--lake-focus-halo);
+  outline: 0;
+}
+.ln-text-field::placeholder { color: var(--lake-text-4); }
+.ln-text-field:disabled { color: var(--lake-text-4); background: var(--lake-bg-sunken); }
+/* ── 16 勾选（checkbox / radio）：自绘，收编桌面里散落的原生控件 ────────────────
+ * 261006 Phase 2.2：桌面里还有 13 处原生 <input type="checkbox"> 与 2 处 radio，它们由系统绘制，
+ * 既不跟主题也不跟尺寸。这里**只在桌面外壳内**把这些原生件重绘成同一套原语：
+ *   · 作用域 `.app-shell` ⇒ 移动端（自有根类）不受影响；
+ *   · 显式排除 `.lake-editor-mount`（内核正文里的待办框属于**文档内容**，保持内核原样）。
+ * 勾选符号用**边框旋转**画（不用带颜色的 SVG data URI —— 颜色字面量只允许出现在 themes/*）。
+ * 不改任何 JSX：`appearance:none` 之后原生 input 仍是同一个可聚焦、可键盘操作的控件。 */
+.app-shell input[type="checkbox"]:not(.bt-keep-native),
+.app-shell input[type="radio"]:not(.bt-keep-native) {
+  position: relative;
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-radius-xs);
+  background: var(--lake-bg-panel);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+
+}
+.app-shell input[type="radio"]:not(.bt-keep-native) { border-radius: var(--lake-radius-pill); }
+.app-shell input[type="checkbox"]:not(.bt-keep-native):hover,
+.app-shell input[type="radio"]:not(.bt-keep-native):hover { border-color: var(--lake-accent); }
+.app-shell input[type="checkbox"]:not(.bt-keep-native):checked,
+.app-shell input[type="radio"]:not(.bt-keep-native):checked {
+  border-color: var(--lake-accent);
+  background: var(--lake-accent);
+}
+/* 勾：右下两条边旋转 45°（颜色 = 面板底色，浅深主题都成立） */
+.app-shell input[type="checkbox"]:not(.bt-keep-native)::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--lake-bg-panel);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--lake-motion-press) var(--lake-ease-standard);
+}
+.app-shell input[type="checkbox"]:not(.bt-keep-native):checked::after { transform: rotate(45deg) scale(1); }
+.app-shell input[type="checkbox"]:not(.bt-keep-native):indeterminate::after {
+  top: 3px;
+  left: 2px;
+  width: 7px;
+  height: 0;
+  border-width: 0 0 2px 0;
+  transform: none;
+}
+/* 单选：实心圆点 */
+.app-shell input[type="radio"]:not(.bt-keep-native)::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-panel);
+  transform: scale(0);
+  transition: transform var(--lake-motion-press) var(--lake-ease-standard);
+}
+.app-shell input[type="radio"]:not(.bt-keep-native):checked::after { transform: scale(1); }
+.app-shell input[type="checkbox"]:not(.bt-keep-native):focus-visible,
+.app-shell input[type="radio"]:not(.bt-keep-native):focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--lake-focus-halo);
+}
+.app-shell input[type="checkbox"]:not(.bt-keep-native):disabled,
+.app-shell input[type="radio"]:not(.bt-keep-native):disabled {
+  opacity: var(--lake-disabled-opacity);
+  cursor: default;
+}
+/* 内核正文里的勾选（待办列表）维持内核自己的绘制。 */
+.app-shell .lake-editor-mount input[type="checkbox"],
+.app-shell .ne-engine input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
+
+/* ── 16b 列表多选勾选框（261110 第二批上收）────────────────────────────
+ * 小记卡片 / 小记列表行左侧的勾选框是 <button role="checkbox">（不是表单 input），
+ * 视觉 = 仿语雀的绿色实心方块 + 白勾：绿色是「完成 / 已选」语义，与上面表单勾选的主色蓝分开。
+ * 此前叫 .qn-check 写在 styles/app/quick-notes.css（legacy 层、feature 拥有原语）⇒ 上收为 kit 单一来源。
+ * 尺寸 20×20 是列表左槽位（--quick-notes-gutter 30）的实测值，不随按钮两档缩放。 */
+.ln-check {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0.5px solid var(--lake-ctl-border);
+  border-radius: var(--lake-radius-2xs);
+  color: var(--lake-text-on-accent);
+  background: var(--lake-bg-panel);
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.ln-check:hover { border-color: var(--lake-status-ok); }
+.ln-check.is-on { border-color: var(--lake-status-ok); background: var(--lake-status-ok); }
+.ln-check:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.ln-check:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+
+/* ── 月历选择面板（261109 上收：多维表日期字段与日记「按日期新建」共用同一套视觉） ──
+   结构：.ln-calendar > .ln-calendar__head / __week / __grid / __foot；只被 CalendarPanel 使用。 */
+.ln-calendar { padding: var(--lake-space-md); }
+.ln-calendar__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--lake-space-sm); font-size: var(--lake-font-size-body); }
+.ln-calendar__week { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: var(--lake-space-xxs); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); text-align: center; }
+.ln-calendar__grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--lake-space-xxs); }
+.ln-calendar__day { border: 0; border-radius: var(--lake-radius-2xs); padding: 5px 0; background: transparent; color: inherit; font: inherit; font-size: var(--lake-font-size-small); cursor: pointer; }
+.ln-calendar__day:hover { background: var(--lake-bg-hover); }
+.ln-calendar__day.is-selected { background: var(--lake-accent); color: var(--lake-text-on-accent); }
+.ln-calendar__empty { display: block; }
+.ln-calendar__foot { display: flex; justify-content: space-between; margin-top: var(--lake-space-sm); border-top: 1px solid var(--lake-border-1); padding-top: var(--lake-space-sm); }
+.ln-calendar__foot button { border: 0; background: transparent; color: var(--lake-accent-text); font: inherit; font-size: var(--lake-font-size-small); cursor: pointer; }
+/* ── 261115 A16：Windows 高对比度（forced-colors）─────────────────────────────
+ * 原语层的高对比度变体（必须写在原语文件里：feature/app CSS 不得从外面覆盖 .ln-*，见 primitives.test.ts）。
+ * 我们靠 0.5px 发丝边 + 表面差表达层级；forced-colors 会把颜色强制成系统色，细边对比消失
+ * （按钮分不出主次、菜单与画布同色）。这里只在高对比度模式用**系统色关键字**补边界与选中态；
+ * 正常模式零影响，不用 !important（层序已够），不写色值（系统色不属于我们的调色板）。
+ * 选择器包 :where()：避免与上方同名规则的 (选择器,属性) 组成重复组（dupGroups 基线只许降）。 */
+@media (forced-colors: active) {
+  :where(.ln-btn--primary, .ln-btn--outlined, .ln-btn--secondary, .ln-iconbtn, .ln-input, .ln-menu, .ln-popover, .ln-dialog, .ln-row, .ln-check) { border-color: CanvasText; }
+  :where(.ln-btn--primary) { background: ButtonFace; color: ButtonText; }
+  :where(.ln-btn--primary:hover:not(:disabled)) { background: Highlight; color: HighlightText; }
+  :where(.ln-check:checked) { background: Highlight; border-color: Highlight; }
+  :where(.ln-btn:focus-visible, .ln-iconbtn:focus-visible, .tree-row:focus-visible) { outline-color: Highlight; }
+}

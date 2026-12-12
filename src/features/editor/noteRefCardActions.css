@@ -1,0 +1,8 @@
+/* 「文档引用」卡的**动作条 + 编辑浮层**（261008 三改）。
+   两个浮层都**不再自造几何**：
+   · 动作条 = 内核 `.ne-card-toolbar`（`surfaceClassName` 直接把表面换成它），条目 = `.ne-card-toolbar-item`；
+   · 编辑浮层 = 内核 `.ne-link-editor`，字段/字段名 = `.ne-link-editor-field(-title)`；
+   尺寸/间距/悬停底色/圆角全部来自 vendored lakex-doc.css（与选区浮栏 SelectionToolbar 同一姿势），
+   内部控件用 kit 原语（`.ln-input` / `.ln-btn`）。
+   ⇒ 这里只剩**本处特有的一处交互提示**：编辑浮层里的「链接」是只读输入框外观、点击/回车才打开选择器。 */
+.ne-note-ref-edit__link { cursor: pointer; }

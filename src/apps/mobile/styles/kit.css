@@ -1,0 +1,514 @@
+/* ── 移动端原语库 mb-*（P2，261012）──────────────────────────────────────────
+ * 口径（docs/MOBILE-TECH-STACK.md §一/§九 · docs/MOBILE-DESIGN.md §4/§5）：
+ *   移动端**自己一套** UI 与样式，不复用桌面 kit 的 ln-*；两端只共享必要**逻辑**。
+ *   词表（--lake-*）与桌面共享，取值由 src/mobile/theme/** 定义；几何按触屏密度（见 tokens.css 的
+ *   移动端密度档：触达 44/48、页内距 16、圆角 8/12、字号 7 档）。
+ * 纪律：
+ *   ① 一个交互语义只有一套原语（这里就是唯一来源，禁止在业务 CSS 里另写近似规则）；
+ *   ② 颜色/圆角/间距/字号/动效只走令牌，不写字面量；
+ *   ③ 不改内核（.ne-* / 画板 / Univer）外观 —— 那属「分不了」的①层；
+ *   ④ 迁移期与桌面 kit 并存：本文件在入口最后 import（main.tsx），同名元素上 mb-* 需要压过
+ *      ln-* 时靠加载顺序即可，**不写 !important**。
+ * 原语清单（P2 首批）：btn / iconbtn / row / list / input / select / tag / segment / card /
+ *   form__desc / menu-note / menu-head-action / 树（chevron·tree-icon·indent）/ 工具类。 */
+
+/* ── 工具类 ─────────────────────────────────────────────────────────── */
+.mb-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.mb-flex1 { flex: 1 1 auto; min-width: 0; }
+
+/* 玻璃材质原语（261107）：只收口「模糊」这一档；背景/阴影/圆角因 bar/float/head 三种形态不同，留在各自规则。 */
+.mb-glass { --mb-blur: var(--mb-blur-float); -webkit-backdrop-filter: var(--mb-blur); backdrop-filter: var(--mb-blur); }
+.mb-glass--bar { --mb-blur: var(--mb-blur-bar); }
+
+/* ── 按钮（.mb-btn；261110 对齐桌面 4 语义 + 危险 + 链接模型，移动端独立实现）──────
+ *   层级（每层只回答「这动作有多重要」）：
+ *   L1 primary   实心墨蓝（主操作：保存 / 确认 / 新建）
+ *   L2 outlined  主题色框 + 主题色字（常用操作；原设置页专用 --settings 收敛到这里）
+ *   L3 secondary 中性框 + 次要字色（一般操作）
+ *   L4 ghost     无框次要灰字（取消 / 关闭 / 工具）· L4b link 无框主题色字（跳转 / 引导）
+ *   L5 danger    红字 + 40% 红框（删除 / 清空）· --danger-text = 纯红字（可叠加 --secondary 保留中性框）
+ *   尺寸：默认 44（--mb-ctl-h）/ --sm 36（--mb-ctl-h-sm）—— 触屏目标沿用旧值，不对齐桌面 27/22。
+ *   状态：default / press（:active，触屏无 hover）/ disabled / focus-visible / is-selected。
+ *   基座 = L4 口径（裸 .mb-btn = 无框次要灰字）：任何裸用也有完整状态，不再「点了没反应」。
+ *   261110：删 --settings 两条（23 处调用迁 --outlined；--settings--danger 等价迁 --danger）。
+ *   声明数增加 = 补齐 L2 / L4b / 六态 / 危险两形态的原语能力，不是业务层叠覆盖。
+ */
+.mb-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: var(--mb-ctl-h); padding: 0 var(--mb-page-pad);
+  border: .5px solid transparent; border-radius: var(--mb-radius);
+  background: transparent; color: var(--lake-text-2);
+  font-family: inherit; font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium);
+  line-height: var(--lake-line-height-tight); white-space: nowrap;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.mb-btn:active:not(:disabled) { background: var(--lake-bg-press); }
+/* 焦点环：与桌面 kit 同口径（2px 主题色 + offset 令牌）；全局 base.css 的按钮环是兜底。 */
+.mb-btn:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: var(--lake-focus-ring-offset); }
+.mb-btn:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+/* L1 主操作：实心墨蓝 + 白字。 */
+.mb-btn--primary { background: var(--mb-accent-ink); border-color: transparent; color: var(--lake-text-on-accent); }
+.mb-btn--primary:active:not(:disabled) { background: var(--lake-accent-ink-press); }
+/* L2 常用：主题色框 + 主题色字（不填色）。 */
+.mb-btn--outlined { border-color: var(--lake-accent); color: var(--lake-accent-text); }
+/* L3 一般：中性框 + 次要字色。 */
+.mb-btn--secondary { border-color: var(--lake-border-strong); color: var(--lake-text-2); }
+/* L4 无框：视觉 = 基座，横向内距更紧（沿用旧值）。 */
+.mb-btn--ghost { border-color: transparent; color: var(--lake-text-2); padding: 0 10px; }
+/* L4b 链接：无框 + 主题色字（跳转 / 引导，不当成「次要灰字」）。 */
+.mb-btn--link { border-color: transparent; color: var(--lake-accent-text); }
+/* L5 危险：红字 + 40% 红框（删除 / 清空）。 */
+.mb-btn--danger { color: var(--lake-status-error); border-color: color-mix(in srgb, var(--lake-status-error) 40%, transparent); }
+.mb-btn--danger:active:not(:disabled) { background: var(--lake-status-error-soft); }
+/* 纯红字（无框危险动作）；叠加 --secondary 时保留中性框、只换字色。 */
+.mb-btn--danger-text { color: var(--lake-status-error); }
+/* 破坏性主按钮（确认框的「删除」）：实心 error 底 + on-accent 字（既有强调，不是第五档语义）。 */
+.mb-btn--primary.mb-btn--danger { background: var(--lake-status-error); border-color: transparent; color: var(--lake-text-on-accent); }
+.mb-btn--primary.mb-btn--danger:active:not(:disabled) { background: var(--lake-status-error-soft); border-color: var(--lake-status-error); color: var(--lake-status-error); }
+/* 选中/切换态：只经选中语义三件套，不给某一层另造视觉。 */
+.mb-btn--secondary.is-selected, .mb-btn--outlined.is-selected, .mb-btn--ghost.is-selected { color: var(--lake-fg-selected); background: var(--lake-bg-selected); border-color: var(--lake-accent); font-weight: var(--lake-font-weight-semibold); }
+.mb-btn--sm { min-height: var(--mb-ctl-h-sm); padding: 0 12px; font-size: var(--lake-font-size-small); }
+.mb-btn--block { display: flex; width: 100%; }
+.mb-btn > svg, .mb-iconbtn > svg, .mb-segment__item > svg { display: block; flex-shrink: 0; }
+
+/* ── 图标按钮（.mb-iconbtn；44×44 触达，紧凑 36）──────────────────────── */
+.mb-iconbtn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--mb-ctl-h); height: var(--mb-ctl-h); flex: 0 0 auto;
+  border: 0; border-radius: var(--mb-radius-card); background: transparent; color: var(--lake-text-2);
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.mb-iconbtn:active:not(:disabled) { background: var(--lake-bg-press); }
+.mb-iconbtn--compact { width: var(--mb-ctl-h-sm); height: var(--mb-ctl-h-sm); border-radius: var(--mb-radius-sm); }
+/* 261119 按钮边界审计 B-7：36 紧凑档（.mb-btn--sm / .mb-iconbtn--compact）此前只有视觉 36、
+ * 没有扩区 —— MOBILE-DESIGN「视觉36px、有效命中44px」的承诺缺实现。照 .mb-chip 先例用 ::after
+ * 只纵向补到 44（inset: -4px 0），横向不动、防相邻紧凑钮命中区互叠；视觉盒子与几何快照不变。 */
+.mb-btn--sm, .mb-iconbtn--compact { position: relative; }
+.mb-btn--sm::after, .mb-iconbtn--compact::after { content: ""; position: absolute; inset: -4px 0; }
+.mb-iconbtn:disabled { opacity: var(--lake-disabled-opacity); }
+.mb-iconbtn > svg { display: block; }
+
+/* ── 开态原语（261125 审计 D-03）：dock/工具钮「命令生效 / 面板展开」三件套，唯一来源 ──
+ * 语义 = 按钮处于开/生效态：主色字 + 主色浅底 + 同色 1px 内描边。原散在 editor-dock.css 与
+ * usheet-chrome.css 五处逐字同构（audit-primitives 4 重复族 + med-toggle.med-open 同语义变体），
+ * 现收进本规则；调用点只留状态类与自己的差异几何（如 med-open 的胶囊圆角）：
+ *   .med-btn.med-active / .med-f-btn.med-f-on / .med-btn.med-toggle.med-open（editor-dock.css）、
+ *   .mb-usheet-dock__btn.is-open / .mb-usheet-fbtn.is-on（usheet-chrome.css）。
+ * ⚠️ usheet 两个 :active 静息底色规则带 :not(.is-open)/:not(.is-on)：本文件比 usheet-chrome.css
+ * 先加载，不带 :not() 时「按下开态钮」会被 :active 的 hover 底压掉（同特异性后加载者胜，AGENTS §3#14）。 */
+.med-btn.med-active,
+.med-f-btn.med-f-on,
+.med-btn.med-toggle.med-open,
+.mb-usheet-dock__btn.is-open,
+.mb-usheet-fbtn.is-on {
+  color: var(--lake-accent-text);
+  background: var(--lake-accent-tint);
+  box-shadow: inset 0 0 0 1px var(--lake-accent-tint);
+}
+
+/* ── 行（.mb-row；列表行/设置行，两行版带 __meta）───────────────────── */
+/* v2 架构收敛（261107）：行原语只有一套 —— .mb-list-item 并入 .mb-row（历史类名保留，gap 用覆盖保持 10px）。 */
+.mb-row, .mb-list-item {
+  display: flex; align-items: center; gap: var(--mb-gap); width: 100%;
+  min-height: var(--mb-ctl-h); padding: 0 var(--mb-page-pad);
+  border: 0; background: transparent; color: var(--lake-text-1); text-align: left;
+  font-family: inherit; font-size: var(--lake-font-size-body); line-height: var(--lake-line-height-snug);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-row:active, .mb-list-item:active { background: var(--lake-bg-press); }
+.mb-row.is-selected { background: var(--lake-bg-selected); color: var(--lake-fg-selected); font-weight: var(--lake-font-weight-medium); }
+.mb-row--two-line { min-height: var(--mb-list-item-h); padding-top: 8px; padding-bottom: 8px; }
+.mb-row__icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; color: var(--lake-text-3); }
+.mb-row__icon > svg { display: block; }
+.mb-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mb-row__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row__meta, .mb-list-item__meta { flex: 0 0 auto; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }
+.mb-row--two-line .mb-row__title { font-size: var(--lake-font-size-bodyMd); }
+.mb-row__sub { color: var(--lake-text-3); font-size: var(--lake-font-size-small); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-row__chevron { flex: 0 0 auto; color: var(--lake-text-4); }
+/* 触屏无 hover ⇒ 行内动作常驻可见（桌面 kit 是 hover 才显示） */
+.mb-row__action { flex: 0 0 auto; }
+
+/* ── 列表容器（.mb-list / .mb-list-item；弹层与设置内的列表）──────────── */
+.mb-list { display: flex; flex-direction: column; padding: 4px 0; }
+.mb-list-item { gap: 10px; }
+.mb-list-item__text { flex: 1 1 auto; min-width: 0; }
+
+/* ── 输入 / 下拉（触屏 44 高、16px 字号防 iOS 放大）──────────────────── */
+.mb-input {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--mb-ctl-h);
+  padding: 0 12px; border: .5px solid var(--lake-border-strong); border-radius: var(--mb-radius);
+  background: var(--lake-bg-panel); color: var(--lake-text-1);
+  font-family: inherit; font-size: var(--lake-font-size-body);
+}
+.mb-input:focus-within { border-color: var(--mb-accent); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.mb-input > input, .mb-input > textarea {
+  flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: inherit;
+  font: inherit; padding: 0; outline: none;
+}
+/* 多行输入（S3 配置迁移码，261017）：纵向拉伸 + 等宽小字，滚动交给 textarea 自己。 */
+.mb-input--multiline { align-items: stretch; padding: 10px 12px; }
+.mb-input--multiline > textarea { min-height: 96px; resize: vertical; font-family: var(--lake-font-family-mono); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-normal); }
+.mb-select { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: var(--mb-ctl-h); padding: 0 12px; border: .5px solid var(--lake-border-strong); border-radius: var(--mb-radius); background: var(--lake-bg-panel); color: var(--lake-text-1); font-size: var(--lake-font-size-body); }
+
+/* ── 标签（.mb-tag）─────────────────────────────────────────────────── */
+.mb-tag {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 8px;
+  border-radius: var(--mb-radius-sm); background: var(--lake-bg-block); color: var(--lake-text-2);
+  font-size: var(--lake-font-size-micro); font-weight: var(--lake-font-weight-medium);
+}
+/* 相邻徽标（一个单元格里的多个选项）之间留 4：多选值不靠外层容器包一层（那会改 DOM 元素数 ⇒ 快照计数涨）。 */
+.mb-tag + .mb-tag { margin-left: var(--lake-space-xs); }
+.mb-tag--pending { background: var(--lake-status-pending-soft); color: var(--lake-status-pending); }
+
+/* ── 分段控件（.mb-segment；取值选择/图标型开关）────────────────────── */
+.mb-segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--mb-radius); background: var(--lake-bg-sunken); }
+.mb-segment__item {
+  position: relative;
+  min-height: var(--mb-ctl-h-sm); padding: 0 14px; border: 0; border-radius: calc(var(--mb-radius) - 3px);
+  background: transparent; color: var(--lake-text-2); font-family: inherit;
+  font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-medium);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+/* 261119 触控档收口（B-7 同式）：36 紧凑档只纵向扩到 44（inset 负值按 44 反推），横向不动、防相邻段互叠。 */
+.mb-segment__item::after { content: ""; position: absolute; inset: -4px 0; }
+.mb-segment__item.is-active { background: var(--lake-bg-panel); color: var(--lake-accent-text); }
+
+/* ── 选项胶囊（.mb-chip / .mb-chip-row；261030 新增，唯一来源）──────────────
+ * 语义 = 「从一组有限取值里选一个/多个」（字段类型、显示格式、默认值、单选/多选选项、视图配置的字段）。
+ * 此前 bitable 里并存三套近似实现（.mbt-feditor__choice / .mbt-chip / .mbt-form-chip）⇒ 收敛成这一件。
+ * 视觉：紧凑档高 36（--mb-ctl-h-sm），胶囊圆角；命中区由 mobile.css 的触达补足注册表补到 44。
+ * 选中态用「选中语义三件套」（--lake-bg-selected / --lake-fg-selected），与 .mb-row.is-selected 同口径。
+ * 颜色例外：多选/选项自带颜色时由使用方给**数据驱动**的 inline style（同 .mbt-form-chip 旧口径）。 */
+.mb-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-height: var(--mb-ctl-h-sm); padding: 0 14px;
+  border: .5px solid var(--lake-border-strong); border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-panel); color: var(--lake-text-2);
+  font-family: inherit; font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-regular);
+  line-height: var(--lake-line-height-tight); white-space: nowrap;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+/* 261110 补登记：注释里承诺的「触达补足到 44」此前未落地 —— 这里只向上/下各扩 4px（36 → 44），
+   不横向扩，避免相邻 chip 的命中区互相覆盖。 */
+.mb-chip { position: relative; }
+.mb-chip::after { content: ""; position: absolute; inset: -4px 0; }
+.mb-chip:active:not(:disabled) { background: var(--lake-bg-press); }
+.mb-chip.is-on {
+  border-color: transparent; background: var(--lake-bg-selected); color: var(--lake-fg-selected);
+  font-weight: var(--lake-font-weight-medium);
+}
+.mb-chip:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+/* 变体：**行内可压缩并省略**（长标签名 + 右侧固定按钮/计数这类行）。
+   只给需要的使用方挂 `.mb-chip--shrink`，基础 .mb-chip 的 computed 值保持原样 ——
+   否则所有既有 chip（多维表表单选项等）的 computed max-width/min-width 会变，白白污染快照基线。
+   max-width 走容器变量 --mb-chip-max（使用方只在自己的容器上设，不写 `.feature .mb-chip`）。 */
+.mb-chip--shrink { min-width: 0; max-width: var(--mb-chip-max, none); }
+/* 胶囊行：换行铺开（字段类型/显示格式这类多候选取值）；单行横滑用 .mbt-chips-row。 */
+.mb-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lake-space-md); }
+/* 空态落进胶囊行时要占满一行，否则只剩自身内容宽（居中失效）。 */
+.mb-chip-row > .mb-empty { width: 100%; }
+
+/* ── 卡片（.mb-card）────────────────────────────────────────────────── */
+/* v2（261107）：纸面卡 = r16 + 柔和投影；--mb-shadow-card 自带 0.5px 内描边 ⇒ 外框改透明，
+   保留 0.5px 边框宽度不动几何（去掉"细边 + 软阴影"两套并存）。 */
+.mb-card { border: .5px solid transparent; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel); box-shadow: var(--mb-shadow-card); }
+.mb-card__head { display: flex; align-items: center; gap: 8px; min-height: var(--mb-ctl-h); padding: 0 var(--mb-page-pad); font-size: var(--lake-font-size-bodyMd); font-weight: var(--lake-font-weight-semibold); }
+.mb-card__body { padding: 0 var(--mb-page-pad) var(--mb-page-pad); color: var(--lake-text-2); font-size: var(--lake-font-size-small); }
+
+/* ── 表单说明（.mb-form__desc）───────────────────────────────────────── */
+.mb-form__desc { color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-normal); }
+/* 表单内就地报错（S3 迁移码导入等）：只换文字色，几何/字号沿用 .mb-form__desc。 */
+.mb-form__desc--error { color: var(--lake-status-error); }
+
+/* ── 弹层行内件（备注 / 标题右侧动作）────────────────────────────────── */
+.mb-menu-note { flex: 0 0 auto; color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }
+.mb-menu-head-action { margin-left: auto; display: inline-flex; align-items: center; }
+
+/* ── 目录树（chevron / 树图标 / 缩进）───────────────────────────────── */
+.mb-chevron { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: var(--mb-ctl-h-sm); color: var(--lake-text-4); transition: transform var(--mobile-duration-panel) var(--mobile-ease-out); }
+.mb-chevron.open { transform: rotate(90deg); }
+.mb-chevron-spacer { flex: 0 0 auto; width: 20px; }
+.mb-tree-icon { flex: 0 0 auto; display: inline-flex; align-items: center; color: var(--lake-text-3); }
+.mb-tree-icon > svg { display: block; }
+.mb-indent { padding-left: calc(var(--mb-page-pad) + var(--indent, 0px)); }
+/* 层级缩进（261013）：data-depth 一直由 NotebookWorkspace 写出，但 **--indent 全仓从未被赋值**
+ * ⇒ 父子孙同一缩进、层级只能靠 chevron 有无去猜。步长 14px；4 层以上封顶（412px 宽屏上再深已无意义）。 */
+.mb-indent[data-depth="1"] { --indent: 14px; }
+.mb-indent[data-depth="2"] { --indent: 28px; }
+.mb-indent[data-depth="3"] { --indent: 42px; }
+.mb-indent[data-depth="4"], .mb-indent[data-depth="5"], .mb-indent[data-depth="6"] { --indent: 56px; }
+
+/* ── 设置页骨架（mb-set-*，P4）────────────────────────────────────────────
+ * 移动端自建（不再用桌面 .config-* / .b3-label）；契约不变：每个可搜索行带 data-set-id，
+ * 供两端共用的 src/components/model/settingsSearch.ts 定位（漂移有单测卡住）。
+ * 几何：分组 =「灰底上的标题 + 一张白卡」；行 ≥48（两行 56）；页内距 16；圆角 12。
+ * 对比度：说明/空态一律用 --lake-text-3（AA），**不用 text-4** —— 走查实测 .config-empty 在灰卡上只有 2.86。 */
+.mb-set-group { display: flex; flex-direction: column; gap: var(--lake-space-md); margin: 0 0 var(--lake-space-xxxl); }
+/* 分组标题 = 图标 + 文字：此前图标是裸内联 svg（与文字间距 0、图标中心比文字中心高 4px），
+ * 且标题文字左缘 20 与行名 33 差 13px（实测）。统一成 flex 光学对齐 + 既有档位 8px 间距，
+ * 并把左内距补到「页内距 + 分组卡 1px 发丝」= 33，与卡内行名/说明/块名同一条左缘。 */
+.mb-set-title { margin: 0; padding: 0 18px; color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); display: flex; align-items: center; gap: var(--mb-gap); }
+.mb-set-items { display: flex; flex-direction: column; gap: 12px; }
+/* 261110 用户定稿：恢复「灰底 + 白卡」层次。Group 原语自带 Section 卡；
+ * 手写分组（S3/备份/缓存/关于）直接放行/块时，容器补成同一张白卡。 */
+.mobile-settings-content .mb-set-items:not(:has(> .mb-set-section)) {
+  gap: 0; overflow: hidden;
+  border: .5px solid transparent; border-radius: var(--mb-radius-card);
+  background: var(--lake-bg-panel); box-shadow: var(--mb-shadow-card);
+}
+.mobile-settings-content .mb-set-items:not(:has(> .mb-set-section)) > :first-child { border-top: 0; }
+/* 分组卡：261013 窗底转白后，白卡落在白底上会"消失" ⇒ 补 1px 细线承担分组边界
+ * （语雀的设置页就是"白底 + 细线分组"，不是灰底白卡）。行间分隔仍由 .mb-set-item 的 border-top 提供。 */
+/* v2：分组卡 = r16 + --mb-shadow-card（内描边由阴影层承担；仍保留 0.5px 边框宽度，几何不动）。 */
+.mb-set-section { display: flex; flex-direction: column; border: .5px solid transparent; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel); box-shadow: var(--mb-shadow-card); overflow: hidden; }
+.mb-set-section__title { padding: var(--lake-space-lg) 18px var(--lake-space-xs); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-weight: var(--lake-font-weight-semibold); }
+.mb-set-item {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  min-height: 60px; padding: 12px 18px;
+  border-top: .5px solid var(--lake-border-2);
+}
+.mb-set-section > .mb-set-item:first-child, .mb-set-section__title + .mb-set-item { border-top: 0; }
+.mb-set-item--field { align-items: flex-start; }
+/* 261116 A1：Field 控件列允许换行 —— 一个 Field 里可能不止一个控件（AI「模型」= 输入框 + 获取模型列表按钮，
+ * 261116 实测 ctl 被 min-content 撑到 382px > 可用 343/321，按钮被卡片 overflow:hidden 静默裁掉）；
+ * 单控件行只有一个子项、视觉与改前逐像素一致（子项仍 grow 吃满），多控件行才在窄屏折到下一行。 */
+.mb-set-item--field .mb-set-item__ctl { flex: 1 1 100%; flex-wrap: wrap; }
+/* 内容输入行（Field）的控件列：直接子控件必须吃满整行（261102 侦察：同页出现「某个输入框比别的短」）。
+ * .mb-input 自带 width:100%，但作为 flex 子项默认 min-width:auto ⇒ 多控件组合下会被固有宽顶住；
+ * 261116 A1：flex 基础宽改 160px（仍 grow 吃满 / min-width:0 可收缩），给同行的按钮留出空间，溢出才不可能。
+ * 只约束直接子控件，不改 --field 既有语义（多维表 6 个面板的 Field 骨架子控件是 .mbt-form-input，不受影响）。 */
+.mb-set-item--field .mb-set-item__ctl > .mb-input,
+.mb-set-item--field .mb-set-item__ctl > .mb-select--trigger { flex: 1 1 160px; width: 100%; min-width: 0; }
+/* 密度只由设置页提供；多维表编辑面复用这些类时保留原来的自动宽度、2px 内距与字重。 */
+.mb-set-item__main { flex: 1 1 var(--mb-set-main-basis, auto); min-width: 0; display: flex; flex-direction: column; gap: var(--mb-set-main-gap, 2px); }
+/* 261110：同一原语可以落在 <button> 上（日记条目行 = 可点行；用真按钮保键盘/无障碍语义）。
+   移动端没有全局 button reset ⇒ 浏览器默认外观（外框 + 灰底 + 内距）会在行里多出一个"输入框"，这里清零。 */
+button.mb-set-item__main {
+  appearance: none; border: 0; margin: 0; padding: 0; background: none;
+  color: inherit; font: inherit; text-align: left;
+}
+.mb-set-name { color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--mb-set-name-weight, var(--lake-font-weight-regular)); line-height: var(--lake-line-height-snug); }
+/* v2（261107）：设置行左侧彩色图标块 + 右侧当前值（预览稿 .set-ico / .set-val 的 mb-* 等价类）。
+   本轮**不改 DOM 结构**，所以这两个类先作为原语钩子：接线时行内补
+   <span class="mb-set-item__icon" style={{ "--c": color }}> / <span class="mb-set-item__val">；
+   --c 缺省回落动态主色 --mb-accent。图标块 34（预览 11px 圆角，按 v2 允许清单取 --mb-radius=12）。 */
+.mb-set-item__icon {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px; border-radius: var(--mb-radius);
+  background: linear-gradient(145deg,
+    color-mix(in srgb, var(--c, var(--mb-accent)) 26%, var(--lake-bg-panel)),
+    color-mix(in srgb, var(--c, var(--mb-accent)) 10%, var(--lake-bg-panel)));
+  color: color-mix(in srgb, var(--c, var(--mb-accent)) 82%, var(--lake-text-1));
+  box-shadow: inset 0 .5px 0 var(--mb-glass-highlight);
+}
+.mb-set-item__icon > svg { width: 19px; height: 19px; }
+.mb-set-item__val { flex: 0 0 auto; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-variant-numeric: tabular-nums; }
+.mb-set-item__desc { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-normal); }
+/* 行内警示（261029 FIX-M）：未配置 S3 时点开「启用云同步」的可见提示；只换文字色，几何沿用 .mb-set-item__desc。 */
+.mb-set-item__desc--warn { color: var(--lake-status-pending); }
+.mb-set-item__note { color: var(--lake-text-3); font-size: var(--lake-font-size-micro); line-height: var(--lake-line-height-normal); }
+.mb-set-item__ctl { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.mb-set-item__error { flex: 1 1 100%; color: var(--lake-status-error); font-size: var(--lake-font-size-tiny); }
+/* S3 第三方服务说明（261017）：对齐思源 S3 设置页提醒块；移动端独立样式层，不引桌面 CSS。 */
+.mb-s3-notice { display: flex; flex-direction: column; gap: 6px; padding: 12px var(--mb-page-pad); border: .5px solid var(--lake-border-2); border-radius: var(--mb-radius); background: var(--lake-bg-block); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); line-height: var(--lake-line-height-normal); }
+.mb-s3-notice__title { color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); }
+.mb-s3-notice p { margin: 0; }
+.mb-s3-notice ul { margin: 0; padding-left: 18px; }
+.mb-s3-notice li { margin-top: 2px; }
+.mb-s3-notice__warn { display: flex; align-items: flex-start; gap: 6px; color: var(--lake-status-pending); font-weight: var(--lake-font-weight-medium); }
+.mb-s3-notice__warn svg { flex: 0 0 auto; margin-top: 1px; }
+.mb-s3-notice__disclaimer { color: var(--lake-text-3); }
+.mb-set-block { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px; border-top: .5px solid var(--lake-border-2); }
+.mb-set-section > .mb-set-block:first-child { border-top: 0; }
+.mb-set-block__name { color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); }
+/* ── 空态（.mb-empty；261013 A 批收敛，唯一来源）──────────────────────────
+ * 此前有三套：.mobile-empty（外壳，padding 32/16 + 字号字面量 14）· .mb-set-empty（设置卡内，20/0）
+ * · .mb-sheet__empty（浮层内，24/0）——同一语义三种几何。现收敛成一件 + 一个 --inset 变体。
+ * 对比度：一律 --lake-text-3（AA）；不要用 text-4（有意 3:1 档只给元信息/占位）。 */
+/* v2（261107）：空态 = 图标 + 一句说明 + 主 CTA 的**容器**（不改 JSX 与文案；纯文案空态同样成立）。
+   flex column + gap 让「说明 → 按钮」自然分层；对比度仍用 --lake-text-3（AA）。 */
+.mb-empty { display: flex; flex-direction: column; align-items: center; gap: var(--lake-space-lg); margin: 0; padding: 32px var(--mb-page-pad); text-align: center; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.mb-empty > svg { flex: 0 0 auto; width: 44px; height: 44px; }
+.mb-empty--inset { padding: 20px 0; }
+/* 空态入场（261116 移动端加载动效 B）：用户模板「400ms 上浮+淡入」按本仓动效红线改写 ——
+   时长 250ms（--mobile-duration-panel）+ 强 ease-out（--mobile-ease-out），只动 opacity/transform，
+   位移 6px→0、终态与未动画时完全一致；reduced-motion 在 mobile.css 的既有登记名单里关闭。
+   默认不动：只有 4 个一级空间空态显式传 enter（EmptyState 的 enter 属性），避免 49 处空态一起动。 */
+@keyframes mb-empty-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.mb-empty--enter { animation: mb-empty-in var(--mobile-duration-panel) var(--mobile-ease-out) both; }
+/* reduced-motion 关闭必须写在**原语自有文件**里（primitives.test：跨所有权覆盖基线 = 0；外壳层改 .mb-* 会被判红）。 */
+@media (prefers-reduced-motion: reduce) { .mb-empty--enter { animation: none; } }
+/* 便携包导入·分阶段指示（261116 C）：7 段 = 导入管线真实阶段数（settings/portableImportStep.ts）。
+   进度回调没有字节/行总数 ⇒ 只画阶段、不画百分比、不做装饰性流动；填充色用主题强调色。 */
+.mb-import-steps { display: flex; gap: 4px; margin-top: var(--lake-space-sm); }
+.mb-import-steps__seg { flex: 1 1 0; height: 3px; border-radius: var(--lake-radius-pill); background: var(--lake-bg-block); }
+.mb-import-steps__seg.is-done { background: var(--lake-accent); }
+/* 统计块（清理缓存 / 关于·数据诊断）：一行一项，避免多个「标签 + 数字」连排成一句读不断。 */
+.mb-set-stats { display: flex; flex-direction: column; gap: 2px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.mb-input--num { flex: 0 0 auto; width: 96px; }
+.mb-input--num > input { text-align: right; font-variant-numeric: tabular-nums; }
+/* 261013：内层 input 必须撑满外壳，否则外壳 44 高、内层只有 25 高（走查 smallTap 实测 70×25）——
+   用户点到的是外壳而不是输入框，命中区等于没补。 */
+.mb-input > input { align-self: stretch; min-height: var(--mb-tap-min); margin-block: -1px; }
+
+/* 触屏命中盒扩展（44 Rule 工具类，261117 补实现）：视觉尺寸不变，::after 把可点区域补到
+   --mb-tap-min(44)。AGENTS/DESIGN 一直以 .mb-tap 为「小图标钮凑 44 命中」的约定机制，
+   但规则此前缺失（树行动作 28×28 实际裸奔）——凡视觉小于 44 的可点目标一律挂本类。 */
+.mb-tap { position: relative; }
+.mb-tap::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: var(--mb-tap-min); height: var(--mb-tap-min);
+  transform: translate(-50%, -50%);
+}
+.mb-kbd {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 6px;
+  border: .5px solid var(--lake-border-strong); border-radius: var(--mb-radius-sm);
+  background: var(--lake-bg-block); color: var(--lake-text-3);
+  font-family: var(--lake-font-family-mono); font-size: var(--lake-font-size-micro);
+}
+/* 开关：触屏命中区 44，本体 46×28（胶囊） */
+.mb-switch {
+  position: relative; flex: 0 0 auto; width: 46px; height: 28px; margin: 0;
+  border: 0; border-radius: var(--lake-radius-pill); background: var(--lake-bg-sunken);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-switch::after { content: ""; position: absolute; inset: -8px; }   /* 命中区扩到 44 */
+.mb-switch[aria-checked="true"] { background: var(--mb-accent-ink); }
+.mb-switch:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.mb-switch__knob {
+  position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-panel); box-shadow: var(--lake-shadow-knob);
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);   /* 261118 P2-9 动效归一：位移统一 --mobile-* */
+}
+.mb-switch[aria-checked="true"] .mb-switch__knob { transform: translateX(18px); }
+.mb-set-block__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 261109 用户定稿：可点击控件排在说明/统计之前（免责声明除外）。 */
+.mb-set-block--actions-first { display: flex; flex-direction: column; }
+.mb-set-block--actions-first > .mb-set-block__actions { order: 1; }
+.mb-set-block--actions-first > .mb-set-stats { order: 2; }
+/* 手写分组（同步设置 / 清理缓存 / 关于）的行与块直接挂在 .mb-set-items 下、没有 Section 卡，
+ * 少了分组卡那 1px 发丝 ⇒ 同一行名在「有卡页」33 /「无卡页」32（实测差 1px）。补同一条内缩。 */
+.mb-set-items > .mb-set-item,
+.mb-set-items > .mb-set-block { padding-left: 18px; padding-right: 18px; }
+
+/* ── 勾选（checkbox / radio）── P5：自桌面 styles/kit.css 收编 ──────────────────
+ * 桌面那份选择器写成 :is(.app-shell, .mobile-app) —— 那是**为移动端开的分支**（反向耦合）。
+ * P5 把它搬到这里（作用域 = 移动端自有根类 .mobile-app），桌面那边收窄回 .app-shell ⇒ 反向耦合归零。
+ * 排除内核正文待办框（.lake-editor-mount / .ne-engine 保持内核绘制）；勾号用边框旋转画（不引入颜色字面量）。 */
+.mobile-app input[type="checkbox"]:not(.bt-keep-native),
+.mobile-app input[type="radio"]:not(.bt-keep-native) {
+  position: relative; flex: 0 0 auto; width: 15px; height: 15px; margin: 0; padding: 0;
+  border: .5px solid var(--lake-ctl-border); border-radius: var(--mb-radius-sm);
+  background: var(--lake-bg-panel); appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.mobile-app input[type="radio"]:not(.bt-keep-native) { border-radius: var(--lake-radius-pill); }
+.mobile-app input[type="checkbox"]:not(.bt-keep-native):checked,
+.mobile-app input[type="radio"]:not(.bt-keep-native):checked { border-color: var(--lake-accent); background: var(--lake-accent); }
+/* 勾号/圆点走 ::before（261119 触控档收口把 ::after 让给命中扩区，装饰不变）。 */
+.mobile-app input[type="checkbox"]:not(.bt-keep-native)::before {
+  content: ""; position: absolute; top: 1px; left: 4px; width: 4px; height: 8px;
+  border: solid var(--lake-bg-panel); border-width: 0 2px 2px 0; transform: rotate(45deg) scale(0);
+}
+.mobile-app input[type="checkbox"]:not(.bt-keep-native):checked::before { transform: rotate(45deg) scale(1); }
+.mobile-app input[type="checkbox"]:not(.bt-keep-native):indeterminate::before { top: 3px; left: 2px; width: 7px; height: 0; border-width: 0 0 2px 0; transform: none; }
+.mobile-app input[type="radio"]:not(.bt-keep-native)::before {
+  content: ""; position: absolute; inset: 3px; border-radius: var(--lake-radius-pill);
+  background: var(--lake-bg-panel); transform: scale(0);
+}
+.mobile-app input[type="radio"]:not(.bt-keep-native):checked::before { transform: scale(1); }
+/* 261119 触控档收口：自绘 checkbox/radio 视觉 15px ⇒ 命中区纵向扩到 44（B-7 同式）。元素选择器没有类内判据
+ * 可挂 ⇒ 扩区走 ::after、勾号/圆点挪 ::before（tapAreaContract 的扩区判据本就认 ::after，扫描面不用放宽）。
+ * 横向不动：只在自己那 15px 列里纵向扩，不吃相邻行与右侧文字的点击。 */
+.mobile-app input[type="checkbox"]:not(.bt-keep-native)::after,
+.mobile-app input[type="radio"]:not(.bt-keep-native)::after { content: ""; position: absolute; inset: -14.5px 0; }
+.mobile-app input[type="checkbox"]:not(.bt-keep-native):focus-visible,
+.mobile-app input[type="radio"]:not(.bt-keep-native):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.mobile-app input[type="checkbox"]:not(.bt-keep-native):disabled,
+.mobile-app input[type="radio"]:not(.bt-keep-native):disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.mobile-app .lake-editor-mount input[type="checkbox"],
+.mobile-app .ne-engine input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; }
+
+/* ── 内核宿主（P6c）────────────────────────────────────────────────────────
+ * 共享组件 LakeEditor 发出的宿主元素由**各端自己的样式**接管（hostClassName 由调用方给；
+ * 移动端统一传 mb-kernel-host）。这里只给移动端需要的几何：铺满容器、不裁内容。 */
+.mb-kernel-host { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.mb-kernel-host > .ne-engine, .mb-kernel-host > .lake-engine { min-height: 0; }
+
+/* ── 选择器（P7 追加；替代原生 <select> 的系统弹层）────────────────────────────
+ * .mb-select--trigger = 触发器（外观沿用 .mb-select，但它是 <button>：没有系统弹层）；
+ * 选项列表复用 .mb-sheet + .mb-list-item，这里只补「选中态 + 右侧打勾位」。 */
+.mb-select--trigger { cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; }
+.mb-select--trigger:active { background: var(--lake-bg-press); }
+.mb-select__value { flex: 1 1 auto; min-width: 0; text-align: right; }
+.mb-list-item__check { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; color: var(--lake-accent-text); }
+.mb-list-item.is-selected { color: var(--lake-fg-selected); font-weight: var(--lake-font-weight-medium); }
+/* 选择器 Sheet 的底距 = 页内距 + 安全区（原先 8 + safe，比默认 body 的 16 + safe 紧 ⇒ 弹窗底部贴得太近）。 */
+.mb-sheet--picker .mb-sheet__body { padding-bottom: calc(var(--mb-page-pad) + var(--mobile-bottom-safe-area)); }
+.mb-sheet--picker .mb-list-item + .mb-list-item { border-top: .5px solid var(--lake-border-2); }
+
+/* ── 表情面板 = **微信样式**（用户 261013 定稿；见 mobile/ui/EmojiPanel.tsx）──────────────────
+ * 顶部分类条（最近 / 8 组 + **末尾动作键**：输入态=返回 / 选图标态=清除图标）、正文大格子（浅灰底、无边框）。
+ * 有意**不复用内核表情面板**：用户明确要"微信那样、更适合输入"。视觉与几何是移动端自有的。
+ * 命中区：分类与格子都是 --mb-tap-min(44)；格子宽度由列数决定（8 列在 380 内容宽下 ≈46px）。 */
+.mb-emoji-panel { display: flex; flex-direction: column; gap: 8px; }
+/* 面板整体带 data-prevent-swipe（属性在 JSX 上）：抽屉手势 `usePanelDrag` 与弹层右滑关闭都排除这类元素，
+ * 于是偶发横划不会再被外壳抢去开抽屉（既有约定，见 usePanelDrag 的 EXCLUDE）。
+ * 首页「小记 ↔ 知识库」横向分页是舞台自己的滚动容器，面板/浮层不在舞台内 ⇒ 天然不会被翻页。 */
+.mb-emoji-cats { display: flex; align-items: center; }
+/* 261014 二次定稿（用户）：**一屏 8 格 + 横滑**（对标微信；"10 个可点目标挤一屏确实太多"）。
+ * 轨道外的动作键钉在最右不滚 ⇒ 每格固定 --mb-tap-min(44)，8 格 = 352 装满一屏、第 9 格露一点边提示可滑。
+ * 横划不会被外壳抢走：面板根挂了 data-prevent-swipe，usePanelDrag / 弹层右滑关闭本就排除这类元素。 */
+.mb-emoji-cats__track {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: center;
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.mb-emoji-cats__track::-webkit-scrollbar { display: none; }
+.mb-emoji-cat { flex: 0 0 var(--mb-tap-min); width: var(--mb-tap-min); display: flex; align-items: center; justify-content: center; height: var(--mb-emoji-cat-h); padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; color: var(--lake-text-2); font-size: var(--mb-emoji-cat-size); line-height: 1; }
+.mb-emoji-cat.is-active { background: var(--lake-bg-block); color: var(--lake-text-1); }
+/* 末尾动作键（261014 用户定）：**输入态=返回上一级**（退出表情选择）/ **选图标态=清除图标**。
+ * **钉在轨道右侧、不参与横滑**（返回/清除必须永远够得着）；宽度就是 --mb-tap-min(44) ⇒ 横向命中区天然达标，
+ * 只有高度(36)靠触达补足注册表补到 44。一条 1px 内阴影做分隔（视觉上与分类区分开；不是色条，不改布局）。 */
+.mb-emoji-cat--action { flex: 0 0 auto; width: var(--mb-tap-min); color: var(--lake-text-3); box-shadow: inset 1px 0 0 var(--lake-border-2); }
+.mb-emoji-body { height: 42vh; overflow-y: auto; padding: 4px; border-radius: var(--lake-radius-md); background: var(--lake-bg-block); }
+/* 输入法式（dock 面板里）：**撑满宿主、高度由面板给定**（.med-panel 已是固定高），内容自己滚 —— 不随分类多少跳动。 */
+.mb-emoji-panel--fill { height: 100%; }
+.mb-emoji-panel--fill .mb-emoji-body { flex: 1 1 auto; min-height: 0; max-height: none; }
+.mb-emoji-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+.mb-emoji-cell { display: flex; align-items: center; justify-content: center; height: var(--mb-tap-min); padding: 0; border: 0; border-radius: var(--lake-radius-sm); background: transparent; font-size: var(--mb-emoji-glyph-size); line-height: 1; }
+.mb-emoji-cell:active { background: var(--lake-bg-hover); }
+.mb-emoji-empty { padding: 24px 16px; text-align: center; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+
+/* 261108：从 mobile.css 收回原语自身状态（跨所有权覆盖收口）。 */
+.mb-iconbtn.is-checked { color: var(--lake-accent-text); }
+.mb-iconbtn.is-disabled { opacity: var(--lake-disabled-opacity); }
+/* 261108：原语直属图标尺寸（从 mobile.css 的跨所有权组合选择器收回）。 */
+.mb-btn > svg.lucide, .mb-iconbtn > svg.lucide, .mb-sheet__head > button > svg.lucide { width: 20px; height: 20px; flex-shrink: 0; }
+/* 261108：原语直属图标描边（从 mobile.css 的跨所有权组合选择器收回）。 */
+.mb-row__icon > svg.lucide, .mb-tree-icon > svg.lucide { stroke-width: 1.75; }
+
+/* ── 原生 title → 自绘气泡（261115 A04）────────────────────────────────────
+ * 移动端自有表面：不共享桌面 .ln-tip 样式，也不引入桌面 UI 组件。
+ * 位置由 lib/nativeTitleTip 实测后写 left/top；这里只锁可视表面、顶层序与「不拦触摸」。
+ * 颜色复用既有 tooltip 中性令牌（--lake-tooltip-bg / --lake-tooltip-fg），不新增语义令牌。 */
+.mb-tip {
+  position: fixed;
+  z-index: var(--lake-z-tooltip);
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-tooltip-bg);
+  color: var(--lake-tooltip-fg);
+  font-size: var(--lake-font-size-tiny);
+  line-height: var(--lake-line-height-snug);
+  pointer-events: none;
+}
+/* 长内容（Markdown/AI 字段/长文本的 title 预览）：同表面加宽 + 内部滚动，与桌面宽版同语义。 */
+.mb-tip--wide {
+  max-width: min(460px, calc(100vw - 16px));
+  max-height: 50vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

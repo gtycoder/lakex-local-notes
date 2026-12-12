@@ -1,0 +1,8 @@
+{
+  "identifier": "com.lakexlocalnote.tauri",
+  "bundle": {
+    "android": {
+      "versionCode": 1
+    }
+  }
+}

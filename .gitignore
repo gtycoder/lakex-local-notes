@@ -1,0 +1,38 @@
+node_modules
+/dist
+/dist-mobile
+/dist-electron
+*.log
+.DS_Store
+release
+
+test-node-abi
+
+# CSS 审计工具的中间数据（指纹/快照/截图，可达数百 MB；用 LK_CSS_AUDIT_DIR 可改到别处）
+.css-audit/
+
+# Impeccable 的**运行时产物**（决策页的题目与作答状态、live 模式的会话）——过程数据，不入库。
+# 注意：docs/DESIGN.md 的机器可读层 .impeccable/design.json 与 .impeccable/critique/ 的快照是**要入库**的。
+.impeccable/questions/
+.impeccable/live/
+
+# 内核产物随仓库 vendored（不再忽略）；.lakex-private* 只忽略本机归档路径/临时文件
+.lakex-private*
+
+# Local development credentials (never commit real values)
+.env
+.env.*
+!.env.example
+prototype/
+
+# 内核以 vendored 形式入库，见 NOTICE
+
+# 走查现场（截图/页面快照，不入库）
+.ai-writing-recon/
+
+# 会话级工作树/临时检出（本机）
+.agents/
+
+# Rust build outputs
+/crates/**/target/
+/src-tauri/target/

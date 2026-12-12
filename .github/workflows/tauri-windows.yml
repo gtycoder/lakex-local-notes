@@ -1,0 +1,61 @@
+name: Tauri Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [tauri-rust-v2]
+    paths:
+      - "src-tauri/**"
+      - "crates/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/tauri-windows.yml"
+
+concurrency:
+  group: tauri-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Tauri gates
+        run: npm run check:tauri
+      - name: Build frontend (required by tauri::generate_context!)
+        run: npm run build:web
+      - name: Core tests
+        run: cargo test --manifest-path crates/lakex-core/Cargo.toml
+      - name: Tauri tests
+        shell: bash
+        run: |
+          set +e
+          cargo test --manifest-path src-tauri/Cargo.toml --lib 2>&1 | tee /tmp/tauri-tests.log
+          status=${PIPESTATUS[0]}
+          if [ $status -ne 0 ]; then
+            grep -E "FAILED|panicked|assertion|error\[|Error:" /tmp/tauri-tests.log | tail -20 | while IFS= read -r line; do
+              echo "::error title=Tauri tests::$line"
+            done
+          fi
+          exit $status
+      - name: Build debug exe
+        run: npx --yes @tauri-apps/cli@2 build --debug --no-bundle
+      - name: Upload exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: lakex-windows-debug
+          path: src-tauri/target/debug/lakex-desktop.exe
+          if-no-files-found: warn

@@ -1,0 +1,1076 @@
+/* 移动端样式（度量/动效/颜色一律取 --lake-* 与 --mobile-* 令牌；移动端自有，不依赖任何思源代码）。
+   历史：骨架度量的口径早年参考过 siyuan-master 的移动端 SCSS，P1 起数值由 src/mobile/theme/** 拥有。 */
+/* P1（261012）：本文件的 :root 令牌块（骨架度量 / 动效 / 层叠阶梯 / 安全区）已整块
+   迁到 src/mobile/theme/tokens.css —— 移动端取值的唯一来源是那里，本文件只留规则。 */
+@media (max-width: 0px) { /* 占位：保持文件结构，勿删 */ }
+
+* { box-sizing: border-box; }
+
+/* 根三件套也用外壳高度：编辑面的百分比/撑满（如写作卡、内核宿主）是**逐级往上解析**的，
+   只钉 .mobile-app 不够 —— 261014 实测：app 已钉 530，但写作卡仍从 320 长到 428（它解析到 body 的 842）。
+   无编辑 dock 时 --mb-app-h 未设置 ⇒ 退回 100%（今天的行为，设置页/首页不受影响）。 */
+html, body, #root { margin: 0; padding: 0; height: var(--mb-app-h, 100%); }
+/* v2 柔光纸面（261107）：body 只做外壳画布兜底，真实光场在 .mobile-app（见下）。 */
+body { font-family: var(--lake-font-family); background: var(--mb-canvas-1); color: var(--lake-text-1); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+/* 自有 Lucide 图标描边与桌面一致；不改变内核/第三方图标与触达尺寸。 */
+.toolbar__button > svg.lucide, .toolbar__icon > svg.lucide,
+.mobile-bottom-bar__item > svg.lucide,
+.mobile-settings-close > svg.lucide,
+.minfo-title > svg.lucide { stroke-width: 1.75; }
+
+.poc-center { display: flex; align-items: center; justify-content: center; height: 100%; font-size: var(--lake-font-size-small); color: var(--lake-text-2); }
+
+/* ── 冷启动骨架（261013，6.9）────────────────────────────────────────────────
+ * 此前冷启动只画一句满屏「启动中…」：首帧与真实首页结构无关，数据一到整屏跳一次。
+ * 小记 capture 入口早有「不等 bridge.init 先给可交互内容」的先例（MobileApp 的 captureOpen 分支），
+ * 首页照此给一块**结构等价、尺寸同源**的静态骨架：顶栏 / 内容块 / 胶囊底栏都已在最终位置 ⇒ 填充时不跳动。
+ * 只有中性底 --lake-bg-block + 一次极轻呼吸；prefers-reduced-motion 下呼吸关闭（见本文件末尾名单）。 */
+.mb-skel { display: block; background: var(--lake-bg-block); border-radius: var(--lake-radius-sm); animation: mb-skel-pulse 1.4s var(--mobile-ease-panel) infinite; }
+.mb-skel--icon { width: var(--mobile-topbar-height); height: var(--mobile-topbar-height); }
+.mb-skel--tab { width: var(--mb-tap-min); height: 20px; }
+.mb-skel--group { width: 96px; height: 18px; margin-bottom: 10px; }
+.mb-skel--row { height: var(--mb-ctl-h); margin-bottom: 10px; border-radius: var(--mb-radius); }
+.mb-skel--baritem { flex: 1 1 0; height: 20px; margin: 0 14px; }
+@keyframes mb-skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+
+/* ===== Phase 1 产品壳样式（MobileApp） ===== */
+/* overflow:hidden 加在根容器上：横向分页时相邻页会落在自身滚动容器之外，这里做最终裁剪兜底
+   （分页容器自己也有 overflow-x，见下方 .mobile-tab-stage）。
+   抽屉 .side-panel 是 position:fixed，根容器无 transform，不受裁剪影响。 */
+/* 外壳高度：有编辑 dock 时 = **稳定外壳高 − 底部被占高度**（--mb-app-h 由 EditorDock 写，见 viewportShell.ts）
+   —— 面板与输入法占同一块区域，内容视口恒定（语雀口径）；无 dock 时退回 100%（今天的行为）。
+   261014 实测（改前）：面板一开视口 530→842，写作卡 320→428、整块编辑区跳 108px。 */
+/* v2 柔光纸面（261107）：外壳画布层 = 顶部主色光晕（--mb-canvas-glow）+ --mb-canvas-1 → --mb-canvas-2 渐变。
+   **只铺在这里**：文档正文（.mobile-doc-body）与编辑区（.lake-editor-mount）仍用纸面实色
+   （--lake-bg-canvas / --lake-bg-panel），不要把这些底色改到本规则或反之。 */
+.mobile-app {
+  display: flex; flex-direction: column; height: var(--mb-app-h, 100%); position: relative; overflow: hidden;
+  background:
+    radial-gradient(130% 64% at 18% -12%, var(--mb-canvas-glow), transparent 58%),
+    linear-gradient(180deg, var(--mb-canvas-1) 0%, var(--mb-canvas-2) 100%);
+}
+
+.mobile-topbar {
+  display: flex; align-items: center; gap: 2px; flex: 0 0 auto;
+  /* 顶部几何全部走 Top Chrome 契约（topChrome.css）：内容高 --mb-chrome-content-h（data-size）
+     + inset --mb-chrome-inset-top（data-edge）；这里只保留旧口径「过冲」算式（--mb-chrome-inset-overhang，
+     B3 归一化候选）。高度必须把 inset 算进去：只加 padding 不加高度会把内容区压扁/裁掉
+     （261027 刘海屏实机：顶栏文字被上下裁切）。auto-hidden 时整体归零，不受影响。 */
+  padding: max(0px, calc(var(--mb-chrome-inset-top) - var(--mb-chrome-inset-overhang))) max(var(--mb-page-pad), var(--mobile-right-safe-area)) 0 max(var(--mb-page-pad), var(--mobile-left-safe-area));
+  margin-top: var(--mb-chrome-air-top);
+  /* 261107 v2：内容区高 = --mb-chrome-content-h（regular 档 52）；初始 transparent + 无底线（与光场融合），
+     滚动后的玻璃底/发丝线/渐隐统一在下方 .mobile-topbar.is-scrolled。 */
+  height: calc(var(--mb-chrome-content-h) + max(0px, calc(var(--mb-chrome-inset-top) - var(--mb-chrome-inset-overhang))));
+  position: sticky; top: 0; z-index: var(--mobile-z-topbar);
+  /* 归零收起（261019 阅读态自动收起遗留；261119 起只服务子页全屏隐藏）：靠高度/外边距过渡，正文自然上移（不改 position，避免重排错位）。 */
+  /* 261107：overflow 必须可见 —— 滚动后的「底部 14px 渐隐」要垂到栏外；收起态再单独裁切（见 .mobile-topbar--auto-hidden）。 */
+  overflow: visible;
+  transition: height var(--mobile-duration-panel) var(--mobile-ease-panel),
+    margin-top var(--mobile-duration-panel) var(--mobile-ease-panel),
+    padding-top var(--mobile-duration-panel) var(--mobile-ease-panel),
+    border-bottom-width var(--mobile-duration-panel) var(--mobile-ease-panel),
+    opacity var(--mobile-duration-panel) var(--mobile-ease-panel);
+}
+/* 子页全屏时顶栏隐藏：高度归零 + 淡出；由 NotebookWorkspace 的 subpageFullscreen 控制（多维表「记录详情」这类页内整页）。
+   261119 用户点单：**滚动不再收起顶栏**（工作区顶栏常驻、阅读态也不收）；滚动收起只保留给底部悬浮胶囊（判据见 notebook/scrollChrome.ts）。 */
+.mobile-topbar--auto-hidden {
+  height: 0; min-height: 0; margin-top: 0; padding-top: 0; border-bottom-width: 0; opacity: 0; pointer-events: none;
+  overflow: hidden;
+}
+/* ── v2 柔光纸面 · 顶栏滚动态（261107）──────────────────────────────────────
+ * 初始 .mobile-topbar 透明无底线（见上）；滚动后（.is-scrolled，由滚动接线加类）浮出玻璃底：
+ * --mb-glass-bg-bar + --mb-blur-bar + --mb-shadow-bar（内含底部 0.5px 发丝线），并向下投 14px 渐隐。
+ * 同时收掉首页纯文字 tab、居中显示当前页小标题（.mobile-topbar-collapsed-title）。
+ * ⚠️ 这两个类名由滚动接线（另一批）施加；本文件只提供视觉，不加第二套顶栏实现。
+ * 子页全屏隐藏 .mobile-topbar--auto-hidden 的既有行为不变（上面那条只额外裁切）。 */
+.toolbar.mobile-topbar { background: transparent; border-bottom: 0; }
+.mobile-topbar.is-scrolled {
+  background: var(--mb-glass-bg-bar);
+  -webkit-backdrop-filter: var(--mb-blur-bar);
+  backdrop-filter: var(--mb-blur-bar);
+  box-shadow: var(--mb-shadow-bar);
+}
+/* 261115 用户点单：首页顶栏滚动后不要「玻璃灰条」——它与标签/AI 页（无滚动、顶栏透明）不一致，
+ * 看起来像顶部多了一条灰带，且内容在 44 里居中、灰带却延伸到 58（含 14px 渐隐）⇒ 视觉上偏上。
+ * 改成**与画布同色的实底**：滚动时照样压住下方内容，但整块与页面连成一片（没有 band、没有渐隐）。 */
+.mobile-topbar--home { background: transparent; }
+.mobile-topbar--home.is-scrolled {
+  background: var(--mb-canvas-1);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+/* 261209 用户点单：顶栏滚动后**不再**给栏下 14px 渐隐（文档页/首页都不出现渐变带）。 */
+/* 滚动后居中的当前页小标题（16/600）。默认不占位；DOM 由顶栏接线补，未接线时不显示。 */
+/* min-width:0（261124 实测）：flex 子项默认 min-width:auto ⇒ nowrap 长标题不肯收缩，把右侧动作钮（回收站预览「恢复」）推出屏外（实测 562 视口下标题撑到 1883px、恢复钮 x=1955）。 */
+.mobile-topbar-title { flex: 1; min-width: 0; text-align: center; font-size: var(--lake-font-size-title); line-height: 30px; font-weight: 400; color: var(--lake-text-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-topbar-actions { display: flex; gap: 0; }
+/* 顶栏左侧等宽空槽（261014）：仍供非首页顶栏（启动失败/坏库页等）使用；
+   首页已改三组栅格（见下），不再依赖空槽凑居中。 */
+.mobile-topbar-gap { flex: 0 0 auto; width: var(--mobile-topbar-height); height: var(--mobile-topbar-height); }
+
+/* ── 首页顶栏 = 三组栅格（261109 二改，**彻底解决「加 tab 就把右侧图标挤出去」**）─────────────
+ * 旧做法 = flex + 左右对称空槽：tab 数一变可用宽就算错（日记加入后 412px 也溢出、云同步被裁）。
+ * 现在：左组(1fr) | tab 组(auto) | 右组(1fr) —— 两侧 1fr 等宽 ⇒ **tab 恒在整栏居中**；
+ * 右组 flex-end ⇒ 排序/视图 + 云同步永远贴右，不被 tab 内容推走。
+ * 几何预算（412px）：内容宽 380 = tabs 194(4×44+3×6) + 两侧各 91 ≤ 92（右组 2×44 放得下）。
+ * 响应式几何全部走本组变量（窄屏只改变量，不重复声明属性 ⇒ 不给层围栏添重复组）。 */
+.mobile-topbar.mobile-topbar--home {
+  --mb-home-col-gap: 2px;
+  --mb-topbar-icon-w: var(--mb-tap-min);
+  /* 261110 用户点单：首页顶栏 52 → **44**（40 偏薄、52 偏厚取中间）——内容高走 compact（data-size）；
+     减重项 = 去顶部 8px 空气（--mb-chrome-air-top 清零）、左右内距 12；其它页顶栏仍 regular 52。 */
+  --mb-chrome-air-top: 0px;
+  padding-left: max(12px, var(--mobile-left-safe-area));
+  padding-right: max(12px, var(--mobile-right-safe-area));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: var(--mb-home-col-gap);
+}
+.mobile-topbar--home .toolbar__button { width: var(--mb-topbar-icon-w); height: var(--mb-topbar-icon-w); }
+.mobile-topbar-group { display: flex; align-items: center; min-width: 0; }
+.mobile-topbar-group--start { justify-content: flex-start; }
+.mobile-topbar-group--end { justify-content: flex-end; }
+.mobile-topbar-group--center { justify-content: center; position: relative; min-width: 0; padding-inline: var(--mb-home-side-pad, 8px); }
+
+/* 窄屏兜底（≤385）：360px 实测预算 = 360 − 12×2(pad) − 44(设置) − 2×44(右侧两枚) = 204；
+   只改变量：tab 宽 40、tab 间距 0 ⇒ 160，两侧各 88 刚好放下右组。tab 高度仍是 44。 */
+@media (max-width: 385px) {
+  .mobile-topbar-gap { display: none; }
+  .mobile-topbar { gap: 0; padding-left: max(12px, var(--mobile-left-safe-area)); padding-right: max(12px, var(--mobile-right-safe-area)); }
+  .mobile-topbar--home { --mb-home-col-gap: 0px; --mb-topbar-icon-w: 40px; --mb-home-side-pad: 4px; }
+}
+/* 栏内图标按钮 = 思源 .toolbar__button：48×48、svg 20、按压缩口底色（不做缩放，避免密集栏抖动） */
+.mobile-icon-btn {
+  width: var(--mobile-topbar-height); height: var(--mobile-topbar-height); border: none; background: transparent;
+  border-radius: var(--lake-radius-sm); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; color: var(--lake-text-2); -webkit-tap-highlight-color: transparent;
+}
+.mobile-icon-btn > svg { width: 20px; height: 20px; }
+.mobile-icon-btn:active, .mobile-icon-btn:focus-visible { background: var(--lake-bg-hover); }
+
+/* 261014：首页/小记这一层原先**没有规则**（普通 block、自动高度）⇒ 里面的 `.mobile-tab-stage/.mobile-scroll`（都是 flex:1）
+   在一个 auto 高度的父里退化成"内容多高就多高、永远不滚"（实测 scroller 的 scrollHeight == clientHeight），
+   于是**文字一多，光标就贴着内容一路跑出屏幕**（用户报的"光标不能被工具栏/键盘盖住"在小记上就是这么坏的）。
+   让它像 `.mobile-workspace` 一样撑满外壳（外壳高度已被 --mb-app-h 钉住）⇒ 内层才是真正的滚动容器。 */
+.mobile-home { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+
+/* 261124：原 P0-6 顶栏进度条已拆（用户点单「不要顶部弹进度条」）——同步反馈统一走 toastBus 的同步气泡（同 id 覆盖）。 */
+
+/* 首层 tab（小记 ↔ 知识库）= **原生横向分页**（261019 用户点单，对齐语雀 App）：
+   两页并排放在同一个横向滚动容器里 ⇒ 手指跟手拖动、松手由 scroll-snap 吸附，
+   与语雀 RN 侧的 `react-native-pager-view` 同一形态；tab↔页码的取整判据在 home/tabPager.ts。
+   不写自研 touch 判定：轴锁交给浏览器（纵向滚内层、横向翻页）。 */
+.mobile-tab-stage {
+  flex: 1; min-height: 0; display: flex; flex-direction: row;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.mobile-tab-stage::-webkit-scrollbar { display: none; }
+/* 写作/编辑小记期间锁横滑（切走 = 父级 [tab] effect 清掉写作卡 = 丢草稿）：只留纵向滚动。
+   ⚠️ **必须同时收掉自愈的横向滚动**（overflow-x:hidden）：touch-action 只按"最近的滚动容器"取交集，
+   内层 .mobile-scroll 才是那个"最近容器" ⇒ 只在舞台写 pan-y 时，内层竖滚仍会把横向手势链上去（261019 实测会翻页）。
+   锁定时舞台本来就在第 0 页（composer 只在「小记」开），不存在丢滚动位置的代价。 */
+.mobile-tab-stage--locked { overflow-x: hidden; touch-action: pan-y; }
+.mobile-tab-stage--locked .mobile-tab-pane,
+.mobile-tab-stage--locked .mobile-scroll { touch-action: pan-y; }
+.mobile-tab-pane {
+  flex: 0 0 100%; width: 100%; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  scroll-snap-align: start; scroll-snap-stop: always;
+}
+/* 261114：关闭的首页空间（日记/AI）整页隐藏 —— display:flex 会压过 UA 的 [hidden]，必须显式收掉。 */
+.mobile-tab-pane[hidden] { display: none; }
+
+/* ⚠️ 只收纵向 overscroll（`overscroll-behavior-y`），**不能写两轴的 `contain`**：
+   否则首层横向分页的"手指左滑 → 翻到下一页"会被内层竖滚容器吃掉（261019 实测：
+   contain 时负向手势完全不翻页；改成 -y 后正常，纵向回弹语义不变）。 */
+.mobile-scroll { flex: 1; overflow-y: auto; overscroll-behavior-y: contain; padding-bottom: calc(96px + var(--mobile-bottom-safe-area)); scrollbar-width: none; }
+/* 261103 六批 A1：列表/首页内容在横屏刘海下不再压边（竖屏 inset=0，与原来完全一致；页子元素自己的 --mb-page-pad 仍生效）。 */
+.mobile-scroll { padding-left: var(--mobile-left-safe-area); padding-right: var(--mobile-right-safe-area); }
+.mobile-scroll::-webkit-scrollbar { display: none; }
+/* （261013 A 批：空态统一到 .mb-empty，见 kit.css。） */
+
+/* 小记写作 = **全屏编辑会话**（261111 用户点单；两条入口同一容器 .mobile-qn-screen）：
+   区域 = 外壳高（--mb-app-h，键盘/面板已扣掉）− 顶部状态栏安全区；去掉浮卡外距/圆角/阴影造成的死区。
+   卡片仍是**定高 + 内部滚动**（261014 口径不变）：正文（.quick-note-editor）自己滚，标签行/动作行固定在底部，
+   键盘开合时只有正文区伸缩（flex + min-height:0），可点项始终在可视区内。
+   底部内距 = dock 占位（bar-height + 8 gap + 安全区），动作行因此落在 dock 上方；dock 本体 fixed 覆盖在卡片下缘。 */
+.mobile-qn-composer {
+  position: relative; display: flex; flex-direction: column; box-sizing: border-box;
+  flex: 1 1 auto; min-height: 0; height: auto; overflow: hidden;
+  background: var(--lake-bg-canvas); border: 0; border-radius: 0; box-shadow: none;
+  padding: 12px 12px calc(var(--mobile-bottom-bar-height) + var(--mobile-bar-gap) + var(--mobile-bottom-safe-area));
+}
+.mobile-qn-composer .quick-note-editor { flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.mobile-qn-composer .mobile-qn-actions { flex: 0 0 auto; }
+/* 261022 的 capture 120ms 淡入已删（261111 流畅性）：内核挂载与淡入同帧竞争时整屏重绘，
+   实测把长任务拉长；全屏容器本身没有"出现感"需求，瞬时出现即可。 */
+/* 261022：内核就绪前用同构骨架盖住卡片空白（纯进度占位，就绪即揭）。 */
+.mb-composer-skel-cover { position: absolute; inset: 0; z-index: 1; background: var(--lake-bg-canvas); border-radius: inherit; }
+.mb-composer-skeleton--bare { height: 100%; }
+/* ⚠️ **不要再给这里加第二个滚动容器**（261014 实测踩到）：内核 note 版式内部已经有自己的滚动口
+   `.ne-editor-wrap-content { overflow-y: auto }`（实测 st=442 / sh=729 / ch=260）。我先前把 `.quick-note-editor`
+   也设成 `overflow-y:auto` ⇒ **两层滚动打架**：外层 scrollTop 会被"光标跟滚"和浏览器各自改一次，
+   切面板时正文位置来回跳（实测外层 st 0 → 239、sh 318 → 584，首块 Y 位移 46–73px）。
+   口径：**内核的滚动口就让它滚**，我们只负责把它的高度框住（卡片定高 + overflow:hidden）并提供
+   `useCaretIntoView` 去纠偏（它会顺着祖先链找到真正可滚的那一层）。 */
+.mobile-qn-error { color: var(--lake-status-error); font-size: var(--lake-font-size-micro); margin-top: 8px; }
+.mobile-qn-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.mobile-qn-hint { font-size: var(--lake-font-size-nano); color: var(--lake-text-3); }
+.mobile-qn-spacer { flex: 1; }
+/* 261009 B2：两字按钮标签（取消 / 保存）在窄写作卡里会折成两行、按钮被撑到 62px 高（实测 57x62）。
+   nowrap 让 min-content 宽度＝整个标签，按钮高度回到正常档（与桌面 quick-notes 动作行同一族问题）。 */
+.mobile-qn-btn { border: .5px solid var(--lake-border-1); background: var(--lake-bg-panel); border-radius: var(--lake-radius-sm); padding: 8px 14px; min-height: var(--mb-tap-min); font-size: var(--lake-font-size-tiny); cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mobile-qn-btn:disabled { opacity: .6; }
+.mobile-qn-primary { border: 0; background: var(--lake-accent); color: var(--lake-text-on-accent); font-weight: 600; }
+
+/* 笔记本宫格 */
+
+/* ===== 首页卡片语言（小记卡片 + 最近文档 + 笔记本书架/列表 + 带标签底部栏） ===== */
+/* —— 小记卡片（整张白卡：图片完整展示 + 摘要 + 日期 + 「...」，仿语雀） —— */
+.mobile-quick-cards { display: flex; flex-direction: column; gap: 12px; padding: 12px var(--mb-page-pad); }
+/* v2 卡片：圆角 16（--mb-radius-card）+ --mb-shadow-card（含 0.5px 内描边，替代原发丝边）。
+   border 保留 .5px 但透明：.qn-card.is-revealed 仍靠 border-color 表达搜索定位高亮（几何零变化）。 */
+.qn-card { display: flex; flex-direction: column; background: var(--lake-bg-panel); border: .5px solid transparent; border-radius: var(--mb-radius-card); box-shadow: var(--mb-shadow-card); overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 261111 用户报「去掉一个待办卡片就抖一下」：整卡 :active 缩放会**连带卡内勾选框的按下**一起触发
+   （点 checkbox → 卡片 scale(.99) → 松开回弹 = 整张卡抖一下）。卡片里有可交互子控件时不做整卡缩放；
+   与桌面「卡片点击抖动去 :active 缩放」同一口径（eb526bf7），点击打开由 cursor/tap 语义承担。 */
+.qn-card.is-revealed { border-color: var(--lake-accent); }
+.qn-card__cover { position: relative; width: 100%; padding: 12px 12px 2px; display: flex; align-items: center; justify-content: center; background: var(--lake-bg-panel); }
+.qn-card__img { max-width: 100%; max-height: 210px; width: auto; height: auto; object-fit: contain; border-radius: var(--mb-radius); display: block; }
+.qn-card__count { position: absolute; top: 10px; right: 10px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--lake-radius-pill); background: var(--lake-scrim); color: var(--mb-on-scrim); font-size: var(--lake-font-size-nano); line-height: 18px; text-align: center; }
+.qn-card__body { padding: 10px 16px 12px; }
+.qn-card__text { font-size: var(--lake-font-size-small); line-height: 1.5; color: var(--lake-text-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.qn-card__meta { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.qn-card__date { font-size: var(--lake-font-size-nano); color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+.qn-card__more { width: 32px; height: 32px; margin-right: -6px; border: none; background: transparent; color: var(--lake-text-3); display: flex; align-items: center; justify-content: center; border-radius: var(--lake-radius-md); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.qn-card__more:active { background: var(--lake-bg-hover); color: var(--lake-text-2); }
+
+/* —— 首页分区（墨韵书房）：整页一张纸，分区不再包白卡，信息靠排印与 hairline 组织 —— */
+/* v2：知识库滚动容器透明 ⇒ 露出 .mobile-app 的光场（不再铺平色）。 */
+.mobile-library { background: transparent; }
+.home-section { background: transparent; border-radius: 0; margin: 0; overflow: visible; }
+.home-section:first-child { margin-top: 0; }
+.home-section:last-child { margin-bottom: 0; }
+/* 261120 用户点单：知识库底部「已收起」笔记本分组 —— 主列表下方一条分割 + 折叠分组，默认收起。
+   书架/列表共用（NotebookGrid 内部按 view 渲染）；展开是页面内联，不是弹层。 */
+.home-collapsed { margin-top: 10px; border-top: 0.5px solid var(--lake-border-1); }
+.home-section__count { color: var(--lake-text-3); font-size: var(--lake-font-size-small); font-variant-numeric: tabular-nums; }
+.home-section--list { margin: 0; }
+.home-section--list .home-section__head { padding: 12px 16px 6px; }
+.home-section__head { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 16px 6px; }
+.home-section__title { font-size: var(--lake-font-size-small); font-weight: 600; color: var(--lake-text-1); }
+/* 「常用」分组标题 = 收起/展开按钮（三角在标题右侧）；261019 用户点单。 */
+.home-section__toggle { display: inline-flex; align-items: center; gap: 2px; border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* —— 横排文档卡（「常用」分组；此前也用于"最近文档"，后者 261019 已删）：仿语雀纸卡（纸纹 + 标题/时间） —— */
+.home-card-row { display: flex; gap: 12px; overflow-x: auto; padding: 10px 16px 14px; scrollbar-width: none; }
+.home-card-row::-webkit-scrollbar { display: none; }
+.doc-card { flex: 0 0 72px; width: 72px; display: flex; flex-direction: column; gap: 6px; padding: 0; border: none; background: transparent; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.doc-card__paper { position: relative; aspect-ratio: 3 / 3.9; border-radius: var(--mb-radius-sm); background: var(--lake-bg-canvas); border: .5px solid var(--lake-border-1); overflow: hidden; }
+.doc-card:active .doc-card__paper { transform: scale(.96); }
+.doc-card__lines { position: absolute; left: 9px; right: 9px; top: 12px; bottom: 10px; background-image: repeating-linear-gradient(to bottom, var(--lake-bg-block) 0 1.5px, transparent 1.5px 7px); border-radius: var(--lake-radius-hairline); }
+.doc-card__name { font-size: var(--lake-font-size-micro); line-height: 1.35; color: var(--lake-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.doc-card__date { font-size: var(--lake-font-size-nano); color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+
+/* —— 笔记本书架（简约书卡：序号角标 + 图标 + 名称 + 文档数）——
+   用户 260914：改 3 列（名称更完整）。
+   **封面保持竖版书形（3:3.8）**——曾试过压扁成 3:2.7 来省高度，被用户否掉（"太丑，不能为了放下就做这么丑"）；
+   宁可一行更高、列表多滚一点，也不改封面形状。 */
+/* 261120 用户点单（两轮）：书卡最终**一行 3 个**；封面从 3:3.8 压扁到 3:3.1（去掉大片空白）、图标适当放大（34→40）、
+   间距收紧。整卡 ≈120×169（原 ≈120×218）。 */
+.nb-shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 10px; padding: 4px var(--mb-page-pad) 18px; }
+.nb-shelf-card { display: flex; flex-direction: column; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nb-shelf-cover {
+  position: relative; aspect-ratio: 3 / 3.1; border-radius: var(--mb-radius-card);
+  /* 封面保持中性卡（深色下把饱和色混进近黑会变成土黄/橄榄，观感发脏）；
+     每个笔记本的色相只保留在图标底色与序号上——身份仍在，纸面干净。 */
+  background: var(--lake-bg-panel);
+  /* v2：卡面圆角 16 + 卡阴影（0.5px 内描边已含在 --mb-shadow-card 里，不再另画边线）。 */
+  border: .5px solid transparent;
+  box-shadow: var(--mb-shadow-card);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+/* v2：知识库卡内光晕 —— 右上角一圈柔光（--mb-canvas-glow 由主题按主色 color-mix 取色，浅/深自动跟随）。 */
+.nb-shelf-cover::before {
+  content: ""; position: absolute; inset: -40% -30% auto auto; width: 150px; height: 150px;
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, var(--mb-canvas-glow), transparent);
+}
+.nb-shelf-card:active .nb-shelf-cover { transform: scale(.965); }
+/* 封面左上角的「01/02…」编号已按用户要求去掉（260915）；色相只留在图标徽章上。 */
+.nb-shelf-glyph {
+  display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--lake-radius-md);
+  /* 色相只以「淡填充 + 描边 + 图标」三层透出：直接把饱和色混进深底会变成土黄/橄榄 */
+  background: color-mix(in srgb, var(--nb-accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nb-accent) 26%, transparent);
+}
+.nb-shelf-emoji { font-size: var(--lake-font-size-title); line-height: 1; }
+.nb-shelf-line { color: color-mix(in srgb, var(--nb-accent) 82%, var(--lake-text-2)); }
+.nb-shelf-line > svg { width: 21px; height: 21px; }
+.nb-shelf-name { margin-top: 7px; font-size: var(--lake-font-size-micro); font-weight: 500; line-height: 1.3; color: var(--lake-text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; min-height: 2.6em; }
+.nb-shelf-count { margin-top: 2px; font-size: var(--lake-font-size-micro); color: var(--lake-text-3); font-variant-numeric: tabular-nums; }
+.nb-shelf-card:nth-child(6n+1) { --nb-accent: var(--mb-nb-accent-1); }
+.nb-shelf-card:nth-child(6n+2) { --nb-accent: var(--mb-nb-accent-2); }
+.nb-shelf-card:nth-child(6n+3) { --nb-accent: var(--mb-nb-accent-3); }
+.nb-shelf-card:nth-child(6n+4) { --nb-accent: var(--mb-nb-accent-4); }
+.nb-shelf-card:nth-child(6n+5) { --nb-accent: var(--mb-nb-accent-5); }
+.nb-shelf-card:nth-child(6n+6) { --nb-accent: var(--mb-nb-accent-6); }
+
+/* —— 知识库列表（墨韵书房排印行：无卡、无投影，行间 hairline；hover/active 淡墨底） —— */
+.nb-list { display: flex; flex-direction: column; padding: 0 0 8px; }
+/* v2：列表视图同样按卡片语言（圆角 16 + 卡阴影 + 页面内距）；行高/命中区不变。 */
+.nb-row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel); box-shadow: var(--mb-shadow-card); margin: 0 var(--mb-page-pad) var(--lake-space-md); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nb-row:active { background: var(--lake-bg-hover); }
+.nb-row__tile { flex: 0 0 auto; width: 32px; height: 32px; border-radius: var(--mb-radius); display: flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--nb-accent) 84%, var(--lake-text-2)); }
+.nb-row__tile > svg { width: 20px; height: 20px; }
+.nb-row__emoji { font-size: var(--lake-font-size-display); line-height: 1; }
+.nb-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.nb-row__title { font-size: var(--lake-font-size-body); font-weight: 500; color: var(--lake-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-row__sub { font-size: var(--lake-font-size-micro); color: var(--lake-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-row__arrow { flex: 0 0 auto; color: var(--lake-text-3); display: inline-flex; }
+.nb-row:nth-child(6n+1) { --nb-accent: var(--mb-nb-accent-1); }
+.nb-row:nth-child(6n+2) { --nb-accent: var(--mb-nb-accent-2); }
+.nb-row:nth-child(6n+3) { --nb-accent: var(--mb-nb-accent-3); }
+.nb-row:nth-child(6n+4) { --nb-accent: var(--mb-nb-accent-4); }
+.nb-row:nth-child(6n+5) { --nb-accent: var(--mb-nb-accent-5); }
+.nb-row:nth-child(6n+6) { --nb-accent: var(--mb-nb-accent-6); }
+
+/* 笔记本页文档行 */
+/* v2：列表行按卡片语言（圆角 16 + 卡阴影 + 卡面实色），去掉行间发丝线，改用 8px 间距分隔；
+   行高/内距/命中区（min-height 44）全部不变。 */
+.mobile-doc-row { width: 100%; border: 0; text-align: left; font-family: inherit; color: inherit; display: flex; align-items: center; gap: 10px; padding: 0 16px; min-height: var(--mb-ctl-h); font-size: var(--lake-font-size-body); line-height: var(--mb-ctl-h); background: var(--lake-bg-panel); border-radius: var(--mb-radius-card); box-shadow: var(--mb-shadow-card); margin-bottom: var(--lake-space-md); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mobile-doc-row:active { background: var(--lake-bg-hover); }
+
+/* 文档页 */
+
+.mobile-done-btn { border: none; background: var(--lake-accent); color: var(--lake-text-on-accent); border-radius: var(--lake-radius-sm); padding: 6px 14px; font-size: var(--lake-font-size-tiny); cursor: pointer; }
+/* 底部让位：阅读态底部胶囊栏顶边距视口底 80px（栏高 48 + 离底 32）。实测滚到底时最后一行
+   bottom=802 而栏 top=762 —— 40px 让位会让末 1~2 行被栏压住（栏上滑时又复现），改为 80px。 */
+.mobile-doc-body { flex: 1; overflow-y: auto; background: var(--lake-bg-canvas); padding-bottom: calc(80px + var(--mobile-bottom-safe-area)); }
+/* 261103 六批 A1：正文在横屏刘海下让出左右安全区（竖屏 0）。 */
+.mobile-doc-body { padding-left: var(--mobile-left-safe-area); padding-right: var(--mobile-right-safe-area); }
+/* 音频/视频卡展示优化：
+   1) audio 卡播放器就绪（兜底异步设置）前的 error 状态（"音频文件不能播放"/版权链接）先隐藏，
+      避免进入文档/切编辑态时闪现不可用文案——兜底成功后播放器自然替换；
+   2) video 未播放时浏览器默认大黑块 → 浅色背景占位 */
+.mobile-doc-body .ne-card-audio-error { display: none; }
+.mobile-doc-body ne-card[name="video"] video,
+.mobile-doc-body NE-CARD[data-card-name="video"] video,
+.mobile-doc-body .attachment-preview video { background: var(--lake-bg-window); }
+/* （大播放三角优化暂缓：用户后续用多模态模型处理——保留原生 controls） */
+
+/* 笔记本切换下拉（锚定右上角按钮，跟手弹出） */
+
+.mobile-dropdown { position: fixed; z-index: var(--mobile-z-dropdown); min-width: 180px; max-width: 260px; background: var(--lake-bg-panel, var(--lake-bg-panel)); border-radius: var(--lake-radius-md); box-shadow: var(--lake-shadow-popover); overflow: hidden; animation: mobile-dropdown-in var(--mobile-duration-panel) var(--mobile-ease-panel); }
+
+@keyframes mobile-dropdown-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* 目录树节点图标选择器（emoji 网格） */
+
+.create-nb-row { display: flex; gap: 12px; align-items: center; }
+.create-nb-icon {
+  width: 48px; height: 48px; border: .5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); background: var(--lake-bg-window);
+  display: flex; align-items: center; justify-content: center; color: var(--lake-accent-text); cursor: pointer; flex: 0 0 auto;
+}
+.create-nb-emoji { font-size: var(--lake-font-size-h1); }
+.create-nb-input { flex: 1; border: .5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); padding: 12px 14px; font-size: var(--lake-font-size-body); outline: none; background: var(--lake-bg-window); color: var(--lake-text-1); }
+.create-nb-input:focus { border-color: var(--lake-accent); }
+.create-nb-input::placeholder,
+.mobile-search-input::placeholder { color: var(--lake-text-3); opacity: 1; }
+
+/* 261013：建库/设图标的选图标改用移动端自带面板 mobile/ui/EmojiPanel（微信样式）⇒ 旧的内联网格与"清除自定义图标"规则删除。 */
+.create-nb-emoji-picker { margin-top: 12px; }
+.create-nb-error { color: var(--lake-status-error); font-size: var(--lake-font-size-micro); margin-top: 10px; }
+.create-nb-submit {
+  width: 100%; margin-top: 16px; border: none; border-radius: var(--lake-radius-md); background: var(--lake-accent); color: var(--lake-text-on-accent);
+  font-size: var(--lake-font-size-body); font-weight: 600; padding: 14px 0; cursor: pointer;
+}
+.create-nb-submit:disabled { background: var(--lake-accent-tint); color: var(--lake-text-3); cursor: not-allowed; }
+.mobile-search-input-row { display: flex; align-items: center; gap: 8px; margin: 8px 16px; background: var(--lake-bg-window); border: .5px solid var(--lake-border-1); border-radius: var(--lake-radius-md); padding: 9px 12px; }
+.mobile-search-input { flex: 1; border: none; outline: none; background: transparent; font-size: var(--lake-font-size-small); }
+/* 底部内距/安全区由 .mb-sheet__body 统一给（16 + safe，floating.css）；这里再加一份 ⇒ 搜索面板底部
+ * 变成 36 + 双倍安全区（261102 侦察：双重底距）。列表滚动本来就落在 body（body 是 flex:1 的滚动容器）。 */
+.mobile-search-results { overflow-y: auto; }
+.mobile-search-main { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; padding: 6px 0; }
+/* .mobile-search-title：截断走 kit 的 .ln-ellipsis（JSX 已挂；移动端同样加载 themes/kit） */
+.mobile-search-snippet { font-size: var(--lake-font-size-nano); color: var(--lake-text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-search-snippet mark { background: transparent; color: var(--lake-accent-text); }
+.mobile-search-parent { color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+/* 261105 搜索增强：范围分段（复用 kit 的 .mb-segment/.mb-chip/.mb-empty，这里只给版式）。
+ * 范围说明常驻可见（移动端没有 hover，不能把「这一档搜什么」藏在提示里）。 */
+.mobile-search-scope { display: flex; margin: 0 16px 8px; }
+.mobile-search-hint { margin: 0 16px 10px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.mobile-search-recent { margin: 4px 16px 12px; }
+.mobile-search-recent__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+
+/* 设置抽屉 */
+
+/* 回收站 */
+
+.mobile-status-msg { padding: 6px var(--mb-page-pad); font-size: var(--lake-font-size-nano); color: var(--lake-text-2); background: var(--lake-bg-window); border-bottom: .5px solid var(--lake-border-1); }
+.mobile-trash-text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 0; }
+.mobile-trash-title { min-width: 0; }   /* 截断走 .ln-ellipsis */
+.mobile-trash-cloud { align-self: flex-start; }   /* 复用 kit 的 .mb-tag 原语，只定位置；261026「云端已删除 · 仅本地」 */
+.mobile-trash-date { color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+.mobile-trash-action { border: none; background: transparent; color: var(--lake-accent-text); cursor: pointer; display: flex; padding: 6px; }
+.mobile-trash-danger { color: var(--lake-status-error); }
+
+/* 缓存统计 */
+
+/* ===== M5 动效（GPU 友好：仅 transform/opacity；reduced-motion 兜底） ===== */
+@keyframes mobile-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mobile-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+@keyframes mobile-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .mobile-model, .mobile-model-mask, .mobile-dropdown, .side-panel, .side-mask, .mobile-settings-page, .mobile-settings-mask,
+  .mobile-settings-preview,
+  .pad-tree, .pad-outline { animation: none; transition: none; }
+  .mobile-htab, .mobile-icon-btn, .mobile-doc-row,
+  .mobile-bottom-bar, .med-btn, .med-ins-item, .med-f-btn { transition: none; }
+  .mb-skel { animation-name: none; }
+  .mobile-topbar { transition: none; }
+  .doc-pane--fresh .mobile-doc-body { animation: none; }
+  .side-panel.side-panel, .side-mask.side-mask { transition: none; }
+}
+
+/* ===== 设置页（左侧抽屉：非全屏 + 圆角投影 + 左滑跟手关闭） ===== */
+.mobile-settings-mask { position: fixed; inset: 0; z-index: var(--mobile-z-settings-mask); background: var(--mobile-mask); animation: mobile-fade-in var(--mobile-duration-panel) var(--mobile-ease-out); }
+.mobile-settings-page {
+  position: fixed; top: 0; bottom: 0; left: 0; width: min(86%, 360px); z-index: var(--mobile-z-settings);
+  display: flex; flex-direction: column;
+  /* v2：设置屏同样铺外壳光场（与 .mobile-app 同一套）；列表/内容层改透明让光场透出。 */
+  background:
+    radial-gradient(130% 64% at 18% -12%, var(--mb-canvas-glow), transparent 58%),
+    linear-gradient(180deg, var(--mb-canvas-1) 0%, var(--mb-canvas-2) 100%);
+  color: var(--lake-text-1, var(--lake-text-1));
+  border-radius: 0 var(--lake-radius-xl) var(--lake-radius-xl) 0;
+  box-shadow: var(--lake-shadow-popover);
+  overflow: hidden;
+  animation: mobile-drawer-in var(--mobile-duration-panel) var(--mobile-ease-out);
+  /* 跟手拖拽未达提交阈值时要「弹回去」：必须有自己的 transform transition，
+     否则 usePanelDrag 清掉内联 transform 的瞬间面板是硬跳回原位的（原先只有进入动画、没有 transition）。 */
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mobile-settings-page.side-panel--swiping, .mobile-settings-mask.side-mask--swiping { transition: none; }
+/* 子页（点进某项）回到全屏，左上返回 */
+.mobile-settings-page--full { width: 100%; border-radius: 0; box-shadow: none; }
+.mobile-settings-head {
+  display: flex; align-items: center; justify-content: space-between;
+  /* inset 走契约（根/子页 = overlay；标签·日记页头叠 .mobile-page-head 且 data-edge="nested" ⇒ +0）。 */
+  padding: calc(12px + var(--mb-chrome-inset-top)) 16px 10px;
+  border-bottom: .5px solid var(--lake-border-1, var(--lake-border-1));
+  position: sticky; top: 0; z-index: 2;
+  /* v2：父级改成渐变光场后，background: inherit 会把整段渐变压进页头盒子（页头下沿出现色阶断层）
+     ⇒ 改透明：设置屏的滚动容器都在页头**下方**，内容不会从页头透出。 */
+  background: transparent;
+}
+.mobile-settings-title { margin: 0; font-size: var(--lake-font-size-title); font-weight: 600; }
+/* v2：设置**根页**的页面大标题 28/700（--mb-font-page）——预览稿 .set-head h1；子页标题仍是 18/600
+   （标题行/左右槽几何不动，只在根页把字号字重抬到页面标题档）。 */
+.mobile-settings-page:not(.mobile-settings-page--full) .mobile-settings-title {
+  font-size: var(--mb-font-page); font-weight: var(--lake-font-weight-bold); letter-spacing: -.025em;
+}
+.mobile-settings-close {
+  width: 44px; height: 44px; border: 0; background: transparent; border-radius: var(--lake-radius-sm);
+  display: flex; align-items: center; justify-content: center; color: var(--lake-text-2, var(--lake-text-1));
+  cursor: pointer;
+}
+.mobile-settings-close:active { background: var(--lake-bg-panel, var(--lake-bg-window)); }
+
+/* 261106 task-76：一级「标签」页页头复用设置页 .mobile-settings-head（sticky + 左/中/右三格），只需一处覆盖：
+   背景不能 inherit —— 首页 .mobile-scroll 没有底色，滚动内容会从 sticky 页头下发透出来。
+   顶部几何走契约：该页头 data-edge="nested"（首页顶栏之下）⇒ inset=0，padding-top = calc(12px + 0) = 12px，
+   不再需要本地覆盖安全区。属**新增页面形态**，不是覆盖叠层。 */
+/* v2：标签页 sticky 页头改玻璃底（与滚动后顶栏同档），不再铺平色窗底。 */
+.mobile-page-head {
+  background: var(--mb-glass-bg-bar);
+}
+
+/* 261106 task-77/79：标签详情页副标题（N 篇文档、M 条小记）——在页头下方、**块外**；
+   横向页内距 16（与页头标题同一条左缘），纵向只用既有间距令牌，不引入新数值。 */
+.tag-detail-sub { padding: var(--lake-space-xs) var(--mb-page-pad) var(--lake-space-md); }
+
+/* 261106 task-82：多选模式底部操作条（顶部栏复用上面那条设置页页头 .mobile-page-head）。
+   只有几何：页内距 + 底部安全区 + 发丝；fixed 变体给首页常驻层（列表 / Sheet 内用内联版）。
+   flex-wrap：文档列表多选条有 4 个动作（创建副本/移动/移入回收站/打标签），窄屏一行放不下 ⇒ 允许换行
+   且仍右对齐；动作 ≤3 个时（小记多选条）不换行，视觉与之前一致。 */
+/* v2（261107）：多选页重做 —— 顶栏与抽屉头同高（不跳高度）、动作条 = 浮动玻璃 + 等分图标格。
+   顶部 inset 走契约按 data-edge 结算（首页多选替换首页顶栏 = viewport；抽屉多选 = overlay；
+   Sheet / 平板栏 = sheet / nested）。261117 补：抽屉/首页多选态此前漏消费安全区（v2 重做时丢失，
+   真机上选择栏会顶进状态栏），仅 inset>0 设备可见，safe=0 几何不变。 */
+.mb-sel-topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: var(--lake-space-md); min-height: calc(var(--mb-ctl-h-lg) + var(--mb-chrome-inset-top)); padding: var(--mb-chrome-inset-top) var(--mb-page-pad) 0; }
+.mb-sel-topbar__btn { min-width: var(--mb-tap-min); min-height: var(--mb-tap-min); padding: 0 2px; border: 0; background: transparent; color: var(--lake-accent-text); font: inherit; font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mb-sel-topbar__btn:active { opacity: .55; }
+.mb-sel-topbar__count { flex: 1 1 auto; text-align: center; color: var(--lake-text-1); font-size: var(--lake-font-size-bodyMd); font-weight: var(--lake-font-weight-semibold); font-variant-numeric: tabular-nums; }
+.mb-sel-actions { margin: var(--lake-space-md) var(--lake-space-lg) calc(var(--lake-space-lg) + var(--mobile-bottom-safe-area)); padding: var(--lake-space-md); border-radius: var(--lake-radius-xl); background: var(--mb-glass-bg); box-shadow: var(--mb-shadow-float); }
+.mb-sel-actions.is-fixed { position: fixed; left: var(--lake-space-lg); right: var(--lake-space-lg); bottom: calc(var(--lake-space-lg) + var(--mobile-bottom-safe-area)); z-index: var(--mobile-z-topbar); margin: 0; }
+.mb-sel-actions.is-overlay { position: absolute; left: var(--lake-space-md); right: var(--lake-space-md); bottom: calc(var(--lake-space-sm) + var(--mobile-bottom-safe-area)); z-index: var(--mobile-z-topbar); margin: 0; }
+.mb-sel-actions__hint { display: block; margin: 0 0 var(--lake-space-xs); color: var(--lake-text-3); font-size: var(--lake-font-size-nano); }
+.mb-sel-actions__row { display: flex; gap: var(--lake-space-xxs); }
+.mb-sel-act { flex: 1 1 0; min-width: 0; min-height: var(--mb-ctl-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 0; border-radius: var(--mb-radius); background: transparent; color: var(--lake-text-2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mb-sel-act:active { background: var(--lake-bg-hover); }
+.mb-sel-act.is-danger { color: var(--lake-status-error); }
+.mb-sel-act:disabled { opacity: var(--lake-disabled-opacity); cursor: default; }
+.mb-sel-act__label { font-size: var(--lake-font-size-nano); font-weight: var(--lake-font-weight-medium); line-height: 1.1; }
+/* 抽屉选择态：动作条浮在树上方，树本体不因动作条插入而改变高度（避免进入选择态时整列闪一下）。 */
+.side-panel--selecting .side-panel-body { padding-bottom: calc(76px + var(--mobile-bottom-safe-area)); }
+
+/* v2（261107）：目录树多选复选框**覆盖在行左侧留白上**（不参与 flex 布局）⇒ 进出选择态目录零位移。 */
+.side-panel-body .side-panel-row { position: relative; }
+.nb-sel-cb { position: absolute; left: 0; top: 0; bottom: 0; width: var(--mb-tap-min); display: flex; align-items: center; justify-content: center; pointer-events: none; }
+
+/* v2（261107）：共享元素转场的浮起克隆（小记卡→写作卡 / 置顶文档卡→文档页）。
+   只由 HomePage.morphCardToRect 挂载/移除；保留原卡片类名，另外叠这一层几何。 */
+.mb-morph-card {
+  position: fixed; z-index: var(--mobile-z-page); margin: 0; pointer-events: none;
+  border-radius: var(--mb-radius-card); box-shadow: var(--mb-shadow-float); overflow: hidden;
+  background: var(--lake-bg-panel); will-change: left, top, width, height;
+  transition: opacity var(--mobile-duration-panel) var(--mobile-ease-out);   /* 261118 P2-9 动效归一：转场淡出统一 --mobile-* */
+}
+.mb-morph-card.is-out { opacity: 0; }
+/* 竖向设置菜单：设置项一行一行（思源移动端式），点某项进入新页面 */
+/* v2（261107）：根页 = 分组卡（r16 + 卡阴影）+ 彩色图标块 + 右侧当前值；卡间距 24。 */
+.mobile-settings-list { flex: 1; overflow-y: auto; background: transparent; padding: 8px var(--mb-page-pad) calc(24px + var(--mobile-bottom-safe-area)); display: flex; flex-direction: column; gap: 24px; }
+/* 261107 修：设置根页是 flex column 滚动列表 —— 卡必须 flex-shrink:0，否则窗口矮于内容时卡片被压扁、
+   行被 overflow:hidden 裁掉（pad 竖屏实测「清理缓存」等行只露半截，且列表不滚动）。 */
+.mobile-settings-card { flex: 0 0 auto; border: .5px solid transparent; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel); box-shadow: var(--mb-shadow-card); overflow: hidden; }
+.mobile-settings-list .mobile-settings-row .mobile-settings-name { flex: 1 1 auto; min-width: 0; }
+.mobile-settings-list .mobile-settings-row .mobile-settings-value { margin-left: auto; }
+.mobile-settings-list .mobile-settings-row .mobile-settings-chevron { color: var(--lake-text-4); }
+/* 设置根页的行 = .mb-row.mobile-settings-row（P2/P4 起就是 mb-* 原语）；用父级作用域保证这里的 52 行高生效。 */
+.mobile-settings-list .mobile-settings-row {
+  width: 100%; display: flex; align-items: center; gap: var(--lake-space-lg);
+  min-height: 60px; padding: 6px 18px; border: 0;
+  border-bottom: .5px solid var(--lake-border-2);
+  background: transparent; color: var(--lake-text-1);
+  font-size: var(--lake-font-size-body); cursor: pointer; text-align: left;
+}
+.mobile-settings-list .mobile-settings-row:last-child { border-bottom: 0; }
+.mobile-settings-list .mobile-settings-row:active { background: var(--lake-bg-hover); }
+/* 行尾 chevron 必须落在行右内距上（= 头部右内距 396 / 338.5），不能跟着文案宽度走
+ * —— 原实现 chevron 是标题后的普通 flex 项，实测右缘 96/111/126 三种。 */
+.mobile-settings-list .mobile-settings-row .mobile-settings-chevron { margin-left: auto; }
+/* 图标保持中性墨色：整列蓝色图标会让每行都像"已选中"（桌面设置页同口径）。
+   早先这里还有 .ln-row__icon/__title/__chevron 三条，P5 迁到 .mb-row 后永不命中、且与 kit.css 重复 ⇒ 261013 删除。 */
+/* 头部三格：左（返回 / 空槽）· 标题 · 右（空槽）。两侧槽必须**等宽**，space-between 才会把标题
+ * 放在页中线上；右槽曾用 18px 的小变体 ⇒ 标题比页中线偏右 11px（261029 实测 217 vs 206）。 */
+.mobile-settings-spacer { flex: 0 0 auto; width: 44px; }
+
+.mobile-settings-content {
+  flex: 1; overflow-y: auto; background: transparent;
+  padding: var(--lake-space-lg) var(--mb-page-pad) calc(var(--mb-page-pad) + var(--mobile-bottom-safe-area));
+  width: 100%; max-width: 960px; align-self: center;
+  --mb-set-main-basis: 0;
+  --mb-set-main-gap: var(--lake-space-xs);
+  --mb-set-name-weight: var(--lake-font-weight-medium);
+}
+
+/* 设置子页现在整屏走 mb-set-* 原语（settingsPrimitives.tsx）；原先那几条 config 与 b3 类兜底规则
+   在 P4 重写后已永不命中 ⇒ 261013 删除（移动端 TSX 的这两类类名 token 由护栏卡成 0）。 */
+
+/* 设置→回收站（总回收站：笔记+小记合并）+ 内嵌只读预览浮层 */
+/* F-F（261119 平滑度审计）：预览层 = 压栈整页，此前一帧盖上/一帧消失（瞬时全屏跳变）。
+ * 只做**入场**的淡入 + 微位移（准则②：入场/位移走既有 --mobile-duration-panel / --mobile-ease-out；
+ * 不做颜色/hover/背景过渡）。位移只动 transform/opacity（合成层）；reduced-motion 已登记下方名单
+ * （与 .mobile-settings-mask 同组）。退出仍直切（AGENTS「返回可直切」先例；退场过渡需挂载点
+ * MobileApp/SettingsDrawer 收起时序配合，不在本次改动范围）。 */
+@keyframes mobile-preview-in { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+.mobile-settings-preview { position: fixed; inset: 0; z-index: var(--mobile-z-settings-preview); background: var(--lake-bg-window, var(--lake-bg-window)); display: flex; animation: mobile-preview-in var(--mobile-duration-panel) var(--mobile-ease-out); }
+/* min-width:0（261124 实测）：flex 子项默认 min-width:auto ⇒ 顶栏长标题（回收站小记预览用 previewText 当标题）把整页撑到 1883px，右侧「恢复」被推出屏外（视口 562）。 */
+.mobile-settings-preview .mobile-document { flex: 1 1 auto; min-width: 0; }
+.mobile-trash-list { padding-top: 4px; }
+.mobile-trash-empty { padding: 40px 24px; text-align: center; color: var(--lake-text-2, var(--lake-text-3)); font-size: var(--lake-font-size-tiny); }
+
+/* ===== 第二层工作区（精仿思源移动端：胶囊栏 + 左/右抽屉 + 全屏tab列表） ===== */
+/* 261209 用户点单：文档工作区**不要柔光/渐变**——顶栏后面那条灰绿渐变在文档页上多余且突兀。
+   工作区与正文纸面同色（--lake-bg-canvas），顶栏透明时自然连成一片；首页/设置页的光场不受影响。 */
+.mobile-workspace {
+  display: flex; flex-direction: column; height: 100%; position: relative;
+  background: var(--lake-bg-canvas);
+}
+.doc-pane { display: none; flex: 1; min-height: 0; }
+.doc-pane.active { display: block; }
+
+.mobile-workspace-body { flex: 1; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.mobile-workspace-body .mobile-doc-body { height: 100%; }
+.mobile-workspace-body .workspace-empty { flex: 1; display: flex; align-items: center; justify-content: center; }
+
+/* 底部胶囊栏（思源 .mobile-bottom-bar：fixed 居中，圆角胶囊，宽度自适应） */
+.mobile-bottom-bar {
+  position: fixed; left: 0; right: 0;
+  bottom: calc(var(--mobile-status-height) + var(--mobile-bar-gap) + var(--mobile-bottom-safe-area) - var(--mobile-capsule-drop));
+  z-index: 3; margin: 0 auto;
+  display: flex; align-items: center; gap: 0; padding: 0;
+  width: min(calc(100% - 32px), calc(var(--mobile-bottom-bar-slot) * 6));
+  height: var(--mobile-bottom-bar-height);
+  /* 整块手势必需：否则上滑被当页面滚动、中途 pointercancel；长按也不该选到字/弹系统菜单。 */
+  touch-action: none; -webkit-touch-callout: none; user-select: none;
+  border-radius: calc(var(--mobile-bottom-bar-height) / 2);
+  /* v2 柔光纸面：形态/尺寸/命中不变，只换材质 —— 玻璃底 + 浮起阴影 + 第二档模糊。 */
+  background: var(--mb-glass-bg);
+  box-shadow: var(--mb-shadow-float);
+  transition: opacity var(--mobile-duration-panel) var(--mobile-ease-panel), transform var(--mobile-duration-panel) var(--mobile-ease-panel), visibility var(--mobile-duration-panel);
+}
+
+/* 键盘/选区态：整条下滑淡出（思源 .mobile-keyboard--open / .mobile-selection--active） */
+.mobile-bottom-bar--hidden { opacity: 0; pointer-events: none; transform: translate3d(0, 100%, 0); visibility: hidden; }
+/* 表格页：Univer 自带底部工具条（工作表标签 / 缩放 / 求和，实测 36px）贴着屏幕底 ⇒ 胶囊整体上移让位，
+   否则胶囊会盖住工作表标签（261019 用户截图）。高度走令牌，不写魔法数字。 */
+.mobile-bottom-bar--above-sheet { bottom: calc(var(--mobile-status-height) + var(--mobile-bar-gap) + var(--mobile-bottom-safe-area) - var(--mobile-capsule-drop) + var(--mobile-sheet-bar-h)); }
+/* 文档编辑态：胶囊**常显**并抬到底部 dock 上方（261103 二轮用户定稿 —— 编辑态也可能没有光标、
+ * 键盘与二级面板都没展开，此时要能切目录 / 看大纲 / 换标签 / 切笔记本）。
+ * 但**允许被覆盖**，两条路径各归各管：
+ *   ① 键盘弹起 ⇒ 由 useWorkspaceChrome 的 capsuleHidden 直接隐藏（fixed 元素会跟视口上浮，露着只会挡输入区）；
+ *   ② dock 二级工具栏展开 ⇒ 靠层序：dock 容器 z-index 抬到 4（见 editor-dock.css），本规则压到 3 以下，
+ *      面板从上面盖过来。**不要再把胶囊 z 抬到 dock 之上**（那就是 261103 图2 的「胶囊浮在色板上」）。 */
+.mobile-bottom-bar--above-dock {
+  bottom: calc(var(--mobile-bottom-bar-height) + var(--mobile-bar-gap));
+  z-index: 2;
+  /* 261104：编辑态胶囊的显隐必须**瞬时**（无过渡）。面板开合会顺带切换 IME（开：收；关：放回），
+     capsuleHidden 因此会在过渡里变一次；带 250ms 过渡就表现为「胶囊滑入/滑出」的闪。
+     面板阶段内胶囊本就不隐藏（靠层序覆盖，见 capsuleVisibility.ts），这里再把残余的键盘路径做成瞬时。 */
+  transition: none;
+}
+/* 编辑态胶囊出现后，正文底部要让出「dock + 胶囊」两级，否则最后一行被胶囊压住。 */
+.mobile-workspace--capsule-edit .mobile-doc-body { padding-bottom: calc(80px + var(--mobile-bottom-bar-height) + var(--mobile-bar-gap)); }
+
+.bottom-bar-btn > svg, .mobile-bottom-bar__item > svg { width: 20px; height: 20px; flex-shrink: 0; }
+.bottom-bar-btn:active { color: var(--lake-text-2); background: var(--lake-bg-hover); transform: scale(.92); }
+.bottom-bar-btn.active { color: var(--lake-fg-selected); background: var(--lake-bg-selected); font-weight: 600; }
+/* 思源 #mobileBottomBar 口径：纯图标项（label 走 aria-label/title），active = 主色 + 轻底 */
+.mobile-bottom-bar__item {
+  /* 261119 触控档收口：40 只是 flex 下限、不是视觉（整宽坞里条目均分 ≈70px+）；按 MOBILE-DESIGN「该调大时
+   * 就得调大」（261113 A「dock 条目 40 → 44」同判例）把下限对齐 44 档 —— 下限从不生效 ⇒ 实机几何不变；
+   * 不做 ::after 横向扩区（条目连续排布会互叠）。 */
+  appearance: none; position: relative; flex: 1 1 0; min-width: var(--mb-tap-min); height: var(--mobile-bottom-bar-height);
+  padding: 2px; overflow: hidden; border: 0; border-radius: var(--lake-radius-sm);
+  background: transparent; background-clip: content-box; color: var(--lake-text-2);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mobile-bottom-bar__item[disabled] { opacity: .38; cursor: default; }
+.mobile-bottom-bar__item:active:not([disabled]) { color: var(--lake-text-2); background-color: var(--lake-bg-hover); transform: scale(.92); }
+.mobile-bottom-bar__item.active { color: var(--lake-fg-selected); background-color: var(--lake-bg-selected); }
+.mobile-bottom-bar__item:first-child { border-top-left-radius: calc(var(--mobile-bottom-bar-height) / 2); border-bottom-left-radius: calc(var(--mobile-bottom-bar-height) / 2); }
+.mobile-bottom-bar__item:last-child { border-top-right-radius: calc(var(--mobile-bottom-bar-height) / 2); border-bottom-right-radius: calc(var(--mobile-bottom-bar-height) / 2); }
+
+/* 计数 = 思源 .toolbar__tabs-count：描边小方框，不是实心圆点 */
+.bottom-bar-count {
+  position: absolute; top: 5px; right: 6px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  min-width: 18px; height: 18px; padding: 0 2px;
+  border: 1.25px solid currentColor; border-radius: var(--lake-radius-2xs);
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-nano); line-height: 1; font-weight: normal; text-align: center;
+}
+
+/* 左/右抽屉骨架（非全屏：宽度 min(86%,360px)、内侧圆角 + 投影，translateX 滑入；遮罩 z6） */
+.side-mask { position: fixed; inset: 0; z-index: var(--mobile-z-dock-mask); background: var(--mobile-mask); opacity: 0; visibility: hidden; transition: opacity var(--mobile-duration-panel) var(--mobile-ease-out); }
+.side-mask--swiping { transition: none; will-change: opacity; }
+.side-mask.on { opacity: 1; visibility: visible; }
+.side-panel {
+  position: fixed; top: 0; bottom: 0; left: 0; width: min(86%, 360px); z-index: var(--mobile-z-dock);
+  /* 261103 六批 A1：横屏刘海不压抽屉内容（竖屏 inset=0，规则无副作用）。 */
+  padding-left: var(--mobile-left-safe-area);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--lake-bg-panel);
+  color: var(--lake-text-2);
+  border-radius: 0 var(--lake-radius-xl) var(--lake-radius-xl) 0;
+  box-shadow: 0 12px 40px -12px var(--lake-scrim);
+  transform: translateX(-100%); transition: transform var(--mobile-duration-panel) var(--mobile-ease-out) 0ms;
+  will-change: transform;
+  scrollbar-width: none;
+}
+/* 跟手拖拽时关掉 transition（思源 .side-panel--swiping 口径） */
+.side-panel--swiping { transition: none; }
+.side-panel::-webkit-scrollbar, .side-panel-body::-webkit-scrollbar { display: none; }
+.side-panel.on { transform: translateX(0); }
+.side-panel--right { left: auto; right: 0; transform: translateX(100%); background: var(--lake-bg-panel); border-radius: var(--lake-radius-xl) 0 0 var(--lake-radius-xl); padding-left: 0; padding-right: var(--mobile-right-safe-area); }
+.side-panel--right.on { transform: translateX(0); }
+
+.side-panel-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 8px 0 calc(24px + var(--mobile-bottom-safe-area)); scrollbar-width: none; }
+/* 行密度现在完全由 kit.css 的 .mb-row 原语承担（44 高 / body 字号 / --mb 内距）。
+   原先这里是一整块思源 .ln-list 口径的密度规则（16px 字号 / 40px 行高 / 18px 图标），
+   但 P2–P5 把 JSX 迁到 .mb-row 之后它们**永不命中**，而且 40px 行高本身也低于「44 Rule」。
+   ⇒ 261013 整块删除；不要按 40px 迁移（目标档是 44 / 48 / 56）。 */
+
+/* 全屏 tab 列表（思源 #model） */
+.mobile-model-mask { position: fixed; inset: 0; z-index: var(--mobile-z-model-mask); background: var(--mobile-mask); display: flex; align-items: flex-end; }
+.mobile-model { width: 100%; max-width: 480px; margin: 0 auto; max-height: 80%; display: flex; flex-direction: column; background: var(--lake-bg-window, var(--lake-bg-window)); border-radius: var(--lake-radius-md) var(--lake-radius-md) 0 0; overflow: hidden; scrollbar-width: none; animation: mobile-sheet-in var(--mobile-duration-panel) var(--mobile-ease-panel); }
+/* 标签页列表是**底部 Sheet**（贴底、max-height 80%，永不达屏幕顶）⇒ data-edge="sheet"，inset 恒 0。
+   261117 修复：此前头部吃顶部安全区（min-height/padding 各叠一份）⇒ inset>0 设备上 Sheet 头异常变高；
+   safe=0 时几何不变（min-height 52 / padding 8）。 */
+.mobile-model-head { display: flex; align-items: center; justify-content: space-between; min-height: var(--mb-chrome-content-h); padding: 8px var(--mb-page-pad); border-bottom: .5px solid var(--lake-bg-block); }
+/* 标签页抽屉：标题右侧「关闭全部」（放在 × 左边；ml-auto 把它顶到右侧） */
+.mobile-model-closeall { margin-left: auto; margin-right: 4px; padding: 6px 8px; border: 0; border-radius: var(--lake-radius-sm); background: transparent; color: var(--lake-text-3); font-size: var(--lake-font-size-small); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mobile-model-closeall:active { background: var(--lake-bg-hover); color: var(--lake-text-2); }
+
+/* 261030：底部安全区走令牌（261027 口径：部分 ROM/edge-to-edge 下 env() 恒为 0，
+ * 必须 max(env, 原生 inset) 兜底；此前只有 env() ⇒ 手势条会压住最后一行）。 */
+.mobile-model-body { overflow-y: auto; padding: 14px 16px calc(16px + var(--mobile-bottom-safe-area)); }
+/* 全屏标签页列表的行是 .mb-row（P5 起）；原先这批 .ln-row 规则失效 ⇒ 标签页退化成无边框的裸行。
+   ⚠️ 261013 修：选择器回接到 .mb-row，恢复「一张一张卡片 + 选中描边」的既定形态。 */
+.mobile-model-body .mobile-model-row {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  min-height: 48px; margin-bottom: 8px; padding: 10px 14px;
+  border: .5px solid var(--lake-border-1); border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-window); cursor: pointer;
+}
+.mobile-model-body .mobile-model-row.is-selected { border-color: var(--lake-accent); background: var(--lake-bg-selected); }
+.mobile-model-body .mobile-model-row__title { flex: 1; min-width: 0; }
+.mobile-model-body .mobile-model-row__action { border: 0; background: transparent; color: var(--lake-text-3); cursor: pointer; }
+.model-add { margin: 12px 20px 0; width: calc(100% - 40px); }
+
+/* ===== 思源移动端 .toolbar 口径（移植自 siyuan-master app/src/assets/scss/main/_mobile.scss:157-300，AGPL-3.0）=====
+   顶栏与侧栏头部用的就是这一套：图标 20 + padding 10（=40 热区）、激活/按压 --lake-bg-hover、
+   标题 .toolbar__title 17px/30px 左对齐、侧栏内收紧为 18px 图标 + 15px 标题。 */
+.toolbar { display: flex; align-items: center; max-width: 100vw; background: var(--lake-bg-window); -webkit-user-select: none; user-select: none; }
+.toolbar--border { border-bottom: .5px solid var(--lake-bg-block); }
+.toolbar--dark { background-color: var(--lake-bg-panel); }
+/* 思源原式是 20×20 + padding 10（content-box 语义）；本文件全局 border-box ⇒ 这里写成"总尺寸=图标+2×padding"，视觉等价 */
+.toolbar__icon {
+  position: relative;
+  appearance: none; border: 0; background: transparent;
+  height: 40px; width: 40px; padding: 10px; flex-shrink: 0; margin: 4px;
+  color: var(--lake-text-2); border-radius: var(--lake-radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* 261119 触控档收口（B-7 同式）：40 图标钮纵向扩到 44（横向不动；4px 外边距收得住扩区，不碰邻钮）。 */
+.toolbar__icon::after { content: ""; position: absolute; inset: -2px 0; }
+.toolbar__icon > svg { width: 20px; height: 20px; }
+.toolbar__icon[disabled] { opacity: .38; cursor: not-allowed; }
+.toolbar__icon--active,
+.toolbar__icon:not(.toolbar__icon-deactivate):active,
+.toolbar__icon:not(.toolbar__icon-deactivate):focus-visible { background-color: var(--lake-bg-hover); }
+.toolbar__button {
+  appearance: none; display: flex; align-items: center; justify-content: center;
+  width: var(--mobile-topbar-height); height: var(--mobile-topbar-height); padding: 0; flex-shrink: 0;
+  border: 0; border-radius: var(--lake-radius-sm); background: transparent;
+  color: var(--lake-text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.toolbar__button > svg { width: 20px; height: 20px; }
+.toolbar__button:active, .toolbar__button:focus-visible { background-color: var(--lake-bg-hover); }
+.toolbar__title {
+  /* 261013：命中区补到 44（原 30 高，走查 smallTap 实测 254×30）。顶栏 48 高，44 装得下。 */
+  flex: 1; min-width: 1px; min-height: var(--mb-tap-min); line-height: 30px; font-size: var(--lake-font-size-title); padding: 0; border: 0; outline: none;
+  font-weight: 600; /* 页面标题加重：17px/400 偏轻，600 承担「大气」的顶栏层级 */
+  background-color: transparent; color: var(--lake-text-1);
+}
+/* 261115 A24：标题输入框自身 outline: none，补一个焦点环（此前键盘/读屏聚焦时毫无可见信号）。 */
+.toolbar__title:focus-visible { outline: 0; border-radius: var(--lake-radius-xs); box-shadow: 0 0 0 2px var(--lake-focus-halo); }
+.toolbar__title--readonly { -webkit-user-select: none; user-select: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.toolbar__text { flex: 1; min-width: 0; font-size: var(--lake-font-size-title); min-height: 30px; line-height: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.toolbar__scroll { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.toolbar__scroll::-webkit-scrollbar { display: none; }
+/* 侧栏/面板头部：思源 #sidebar .toolbar 口径（图标 18 + padding 11 + margin 2，标题 15px） */
+.side-panel > .toolbar .toolbar__icon { width: 40px; height: 40px; padding: 11px; margin: 2px; }
+.side-panel > .toolbar .toolbar__icon > svg { width: 18px; height: 18px; }
+.side-panel > .toolbar .toolbar__text { font-size: var(--lake-font-size-small); padding-left: 8px; }
+/* 抽屉工具栏 = overlay（data-edge 声明）：inset 走契约 --mb-chrome-inset-top，不再直接写安全区。
+   （原 .side-panel .mobile-page-head 的安全区覆盖已删：261106 时多选顶栏还复用 .mobile-page-head，
+   261107 v2 改 .mb-sel-topbar 后该规则成死规则；多选顶栏的 inset 现由契约按各自 data-edge 结算。） */
+.side-panel > .toolbar { background-color: var(--lake-bg-panel); min-height: calc(48px + var(--mb-chrome-inset-top)); padding-top: var(--mb-chrome-inset-top); }
+/* 抽屉首行 = 笔记本行（图标 + 标题）：左侧留出与页面内距同档的空间（用户 261014：图标太贴边、顶到抽屉边缘）。
+   只作用在抽屉工具栏的滚动区，其它工具栏不受影响。 */
+.side-panel > .toolbar .toolbar__scroll { padding-left: var(--mb-page-pad); }
+.side-panel > .toolbar .toolbar__text { padding-left: 12px; }
+
+/* ===== B5 第一层（小记 / 知识库）：思源列表语言 + 底部胶囊栏留白 ===== */
+
+.mobile-htab {
+  /* min-width 是 44 Rule 的兜底：语雀式文字 tab 的宽度由字数决定，单字标签会掉到 44 以下（261013 实测「小记」36px）。 */
+  display: inline-flex; align-items: center; justify-content: center; min-width: var(--mb-tab-w, var(--mb-tap-min)); min-height: var(--mb-tap-min); padding: 0 2px; white-space: nowrap; flex-shrink: 0;
+  border: none; background: transparent; font-size: var(--lake-font-size-body); color: var(--lake-text-3);
+  cursor: pointer; font-weight: var(--lake-font-weight-medium); -webkit-tap-highlight-color: transparent;
+}
+/* v2：选中 = 加粗 + 主文本色（纯文字，无底色/下划线；未选 = 常规 500 + caption 色）。 */
+.mobile-htab.active { color: var(--lake-text-1); font-weight: var(--lake-font-weight-semibold); }
+
+/* 目录树行内动作（移动端常显——无 hover，对齐思源移动端不带 --hide-action）。
+   ⋯ = 长按菜单；视觉仍是 28×28，命中区由 .mb-tap 补到 44（261013 —— 28×28 正是走查探针的盲区，见 AGENTS §7.25/26）。
+   标题截断由 kit.css 的 .mb-row__title 承担（原 .ln-row__title 规则自 P5 起永不命中 ⇒ 已删）。 */
+.nb-tree-actions { margin-left: auto; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; }
+.nb-tree-action { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: var(--mb-radius); color: var(--lake-text-3); }
+.nb-tree-action:active { background: var(--lake-bg-hover); color: var(--lake-accent-text); }
+
+/* 长按拖拽排序：拖起的行抬起；落点线/拖入分组照搬桌面端专做的那套（ui-polish.css:271-289）
+   —— ::before/::after 伪元素画 2px accent 线 + soft 光晕，而不是 box-shadow。 */
+/* 源行留在原位只降透明度（跟手的是 [data-drag-ghost] 浮层） */
+.nb-dragging { position: relative; opacity: .4; }
+/* ⚠️ 261013 修（两个独立缺陷叠在一起）：
+   ① 这一段原先挂在 .ln-row 上，而 P5 之后树行是 .mb-row ⇒ **落点线从来没有渲染过**（拖拽没有反馈）；
+   ② .drop-line-before::before 只写了 top，**没有 content** ⇒ 即使选选择器对了，"插到上方"那条线也画不出来。
+   现在：选择器回接 .mb-row；两条线共用一个绘制块；左端沿用与行缩进同一个变量 --indent（不再读已死的 --ln-indent）。 */
+.side-panel-body .side-panel-row { position: relative; }
+.side-panel-body .side-panel-row.drop-line-before::before,
+.side-panel-body .side-panel-row.drop-line-after::after {
+  content: ""; position: absolute; right: 0; left: calc(var(--mb-page-pad) + var(--indent, 0px));
+  height: 3px; border-radius: var(--lake-radius-hairline); background: var(--lake-accent); pointer-events: none;
+}
+.side-panel-body .side-panel-row.drop-line-before::before { top: -1px; }
+.side-panel-body .side-panel-row.drop-line-after::after { bottom: -1px; }
+/* 拖拽浮层：克隆源行跟随手指。 */
+[data-drag-ghost] {
+  position: fixed; left: 0; top: 0; margin: 0; pointer-events: none; z-index: var(--mobile-z-drag-ghost);
+  border-radius: var(--mb-radius); opacity: .9;
+  transition: none; animation: none; will-change: transform; overflow: hidden;
+}
+.side-panel-body .side-panel-row.drop-parent {
+  color: var(--lake-text-2);
+  background: color-mix(in srgb, var(--lake-accent) 12%, var(--lake-bg-panel));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lake-accent) 76%, transparent);
+}
+
+/* 拖拽中：禁掉原生手势，避免 WebView 把纵向滑动判给滚动 → 触发 touchcancel 取消拖拽（真机不重排的根因）。
+   拖拽激活才加这个 class，不影响平时列表滚动。 */
+body.nb-drag-active .side-panel-body,
+body.nb-drag-active .side-panel-body .side-panel-row { touch-action: none; }
+body.nb-drag-active .side-panel-body { overscroll-behavior: none; }
+
+/* 长按拖拽：禁掉文字选择/系统 callout，否则长按会选字、弹选择手柄，盖住拖拽 */
+.side-panel-body,
+.side-panel-body .side-panel-row,
+.side-panel-body .side-panel-row__title { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* 小记写作的**全屏容器**（261111）：两条入口共用（capture 独立路由 / 首页新建），单一来源。
+   状态栏安全区以下起、外壳底部（键盘上方）止；卡片本体在它里面 flex 撑满 ⇒ 不再有 8px 浮卡外距。
+   （屏幕容器起点，非顶栏 chrome ⇒ 是 topChromeContract 允许清单里的安全区直接消费者，不走 data-edge。） */
+.mobile-qn-screen {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  padding-top: var(--mobile-top-safe-area);
+  background: var(--lake-bg-canvas);
+}
+/* 表格只读查看器（kind=usheet，移动端）：占满文档层，Univer 容器铺满。
+ * ⚠️ 必须建**层叠上下文**：Univer 内部给 canvas 写了 inline z-index:8，而移动端底栏 z-index:3、
+ * 侧滑抽屉 z-index:7 —— 不隔离的话画布会盖住底栏与抽屉（实测：底栏按钮的 elementFromPoint 全命中 CANVAS）。 */
+.mobile-usheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
+}
+.mobile-usheet .mobile-usheet-root {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+/* 表格 chrome 已整体自绘（261021 P3）：Univer 自带工作表页签栏 / footer / 浮动圆钮全部隐藏，
+ * 工作表切换与缩放改走底栏 MobileSheetFooter（页签 + 工作表列表 + 缩放）。 */
+.mobile-usheet header.univer-w-screen {
+  height: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+}
+.mobile-usheet footer.univer-shrink-0 { display: none; }
+/* 261021 P5 设备实测（用户 261021 报「打字不能看」）：内核的**移动公式栏 = 编辑态输入面**也挂在同一个 <footer> 里。
+ * P3 把 footer 整条隐藏 ⇒ 打字进了隐藏编辑器，屏幕上完全看不到，只有提交后才出现在格子里。
+ * 规则：footer 只在「编辑态」或「查找条存在」时放行；footer 内只显示公式栏/查找条，其余 Univer 部件仍隐藏。 */
+.mobile-usheet footer.univer-shrink-0:has([data-u-comp="mobile-find-replace-bar"]),
+.mobile-usheet footer.univer-shrink-0:has([data-u-comp="mobile-formula-bar"]) { display: block; }
+.mobile-usheet footer.univer-shrink-0 > :not([data-u-comp="mobile-formula-bar"]):not([data-u-comp="mobile-find-replace-bar"]) { display: none; }
+.mobile-usheet .univer-pointer-events-none.univer-absolute.univer-bottom-14.univer-right-4 { display: none; }
+.mobile-usheet button[aria-label="打开表格工具"],
+body.lake-mobile button[aria-label="打开表格工具"] { display: none; }
+
+/* 261021 P5：顶部只读公式栏已删（用户定稿"顶部那条和底部输入栏重复"）。
+ * 编辑态输入面 = 内核移动公式栏（挂在 footer 里，见上方例外规则）；阅读态不再显示地址/显示值。 */
+/* 文档属性（NoteInfoSheet）内容区：与 sheet 头部同一档页面内距。
+   261019 用户报「属性页面不适配手机」：此前 .minfo 没有横向内距 ⇒ 标签贴左、数值与按钮贴右，
+   看起来像被裁掉（实测 dt.left=0 / dd.right=412，整块贴屏幕边）。这里只补内距，行密度不动。 */
+.minfo { padding: 0 var(--mb-page-pad); }
+.minfo-rows { margin: 0; }
+.minfo-rows > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 34px; padding: 5px 0; font-size: var(--lake-font-size-small); }
+.minfo-rows dt { flex: none; color: var(--lake-text-3); }
+.minfo-rows dd { margin: 0; min-width: 0; color: var(--lake-text-1); text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.minfo-section { padding: 12px 0; border-top: .5px solid var(--lake-border-1); }
+.minfo-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--lake-space-md); margin-bottom: var(--lake-space-sm); color: var(--lake-text-2); font-size: var(--lake-font-size-small); font-weight: var(--lake-font-weight-semibold); }
+.minfo-path { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); overflow-wrap: anywhere; }
+.minfo-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; }
+.minfo-list > li + li { border-top: .5px solid var(--lake-border-1); }
+.minfo-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 40px; padding: 8px 0; border: 0; background: transparent; color: var(--lake-text-1); font-size: var(--lake-font-size-small); text-align: left; }
+.minfo-row em { flex: none; color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); font-style: normal; }
+.minfo-empty { margin: 2px 0 0; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+.minfo-action { margin-left: auto; flex: 0 0 auto; }
+body.lake-mobile .ne-ui-search-card-menu { max-height: calc(100vh - 200px); }
+body.lake-mobile .ne-ui-card-menu-content { max-height: calc(100vh - 200px); overflow-y: auto; }
+body.lake-mobile .ne-ui-boundary-popover:has(.ne-ui-search-card-menu) { top: 120px !important; bottom: auto !important; }
+
+/* ===== 首页 ↔ 工作区 路由转场（261019，对齐语雀 push） =====
+ * 形态：新页自右滑入（100%→0），旧页左移 25% 做视差；返回反向。
+ * 只动 transform（合成层，不触发布局）；250ms = --mobile-duration-panel（与 DESIGN 动效口径同一套时长）。
+ * 首页层在进入工作区后**保持挂载**（页栈语义）：返回时列表滚动位置与数据都在，不需要重建。
+ * 注意：位移层都是 absolute inset:0 的 flex 列，内部页面照旧用 flex:1 撑满。 */
+.mobile-route-stage { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.mobile-route-layer {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+  /* ⚠️ 这里**不写**常驻 will-change:transform（261020 修复）：它本身就会把 position:fixed 的包含块
+     从「视口」改成 layer 盒（即使 transform 是 none）。常驻 ⇒ 编辑 dock 的 .med-panel/.med-toolbar
+     以 --mb-app-h 为下沿：小记写作卡展开「Aa / ＋」二级面板时整体上移一个键盘高、下方空一片
+     （用户 261020 报「二级展开又乱了」）。只在转场期间挂（见 .is-animating）。 */
+  /* **必须按 layer 自身裁切**（261019 用户报"从常用进入/退出闪一下"的根因）：
+     工作区里的左右抽屉是 position:fixed + translateX(±100%)，而 layer 自带 transform ⇒ fixed 以 layer
+     为包含块；layer 在转场中整体位移时，off-canvas 的抽屉会"探进"视口（实测 push 到 x=58 时整块
+     文档树可见、还带着空态文案）。overflow:hidden 按 layer 边界裁掉；抽屉正常展开（在 layer 内）不受影响。 */
+  overflow: hidden;
+}
+/* 工作区层必须**不透明**：首页层常驻在它下面（translateX(-25%)），而表格 / 多维表页面内部有大量透明容器
+   （.mobile-bitable / .mbt-grid-wrap / TABLE 都是透明底）——不铺底就会透出首页卡片（261019 用户截图实测）。
+   底色用 --lake-bg-canvas（与多维表/表格 canvas 同一令牌）。v2 的光场由内层 .mobile-workspace 铺，
+   这里是**实色兜底**（不透明契约不变；useRouteTransition.test 断言这条 background）。 */
+.mobile-route-layer--workspace { transform: translateX(100%); z-index: 1; background: var(--lake-bg-canvas); }
+/* reduced-motion：转场直接到位（不播位移）；关闭等待也由 JS 侧降为 0ms（见 useRouteTransition）。 */
+@media (prefers-reduced-motion: reduce) { .mobile-route-layer { transition: none; } }
+.mobile-route-stage.is-open .mobile-route-layer--home { transform: translateX(-25%); }
+.mobile-route-stage.is-open .mobile-route-layer--workspace { transform: translateX(0); }
+/* will-change 只限**转场期间**（261020）：位移结束即撤，避免常驻会改变 fixed 包含块（见上方 layer 注释）。
+   进/出场都在位移，所以两层一起挂；settled 后再由 .is-settled 兜底清一次。 */
+.mobile-route-stage.is-animating .mobile-route-layer { will-change: transform; }
+/* 261019(七) 修复：入场播完**撤掉工作区层的 transform / will-change** —— 这两者都会把 position:fixed
+   的包含块从「视口」改成 layer 盒，而 layer 盒高度 = --mb-app-h（面板期 = 稳定外壳高 − 键盘/面板占用，
+   实测 562）。于是编辑 dock 的 .med-toolbar / .med-panel 被钉在 562（键盘上方）、下方留 280 空白
+   （用户报「工具栏展开跑到键盘上边」）。settled 后层不再位移 ⇒ 撤掉；进场/出场仍保留 transform
+   （转场与抽屉裁切都依赖它），关闭时 is-open 移除即恢复 translateX(100%) 播出场。 */
+.mobile-route-stage.is-open .mobile-route-layer--workspace.is-settled { transform: none; will-change: auto; }
+
+/* ===== 文档骨架 / 正文淡入（261019，对齐语雀「转场先骨架、内容再淡入」） =====
+ * 触发点只有两处：① 工作区首次挂载时的 Suspense 兜底；② 点了文档但正文还在异步读回（active 尚未进 tabs）。
+ * 骨架复用 .mb-skel 的呼吸；正文淡入只给"刚读回的那一页"（.doc-pane--fresh，260ms 后清标记），切回旧 tab 不重播。 */
+.mobile-route-skeleton { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 0; }
+/* 小记编辑器懒加载兜底 = 写作卡骨架（261019）：不再显示"正在加载编辑器…"文字页 */
+.mb-composer-skeleton { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 12px; }
+.mb-composer-skeleton__title { width: 38%; height: 20px; }
+.mb-composer-skeleton__line { width: 100%; height: 13px; }
+.mb-composer-skeleton__line--short { width: 58%; }
+/* 261022：骨架与真实写作卡同构（正文区 + 标签行 + 底部动作行）⇒ 模块到达时原地填充。 */
+.mb-composer-skeleton__body { display: flex; flex: 1 1 auto; min-height: 0; flex-direction: column; gap: 12px; }
+.mb-composer-skeleton__tag { width: 72px; height: 24px; margin-top: auto; }
+.mb-composer-skeleton__actions { display: flex; align-items: center; gap: 8px; }
+.mb-composer-skeleton__btn { width: 56px; height: 32px; }
+.mb-composer-skeleton__btn--primary { margin-left: auto; width: 64px; }
+.mb-route-skeleton__title { width: 44%; height: 22px; }
+.mb-route-skeleton__line { width: 100%; height: 14px; }
+.mb-doc-skeleton { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.mb-doc-skeleton__title { width: 42%; height: 24px; }
+.mb-doc-skeleton__line { width: 100%; height: 14px; }
+.mb-doc-skeleton__line--short { width: 62%; }
+@keyframes mb-doc-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.doc-pane--fresh .mobile-doc-body { animation: mb-doc-fade var(--mobile-duration-panel) var(--mobile-ease-panel); }
+
+/* 261027 按需资产占位：AssetServer 还没有这个文件时，内核里是一张破图（alt 文本会显示在框里）。
+   直接把 img 撑成「未下载」卡片（点击会触发该篇/该条补拉，见 editor/missingAssetPlaceholder.ts）。 */
+.mb-asset-missing {
+  display: inline-block;
+  box-sizing: border-box;
+  min-width: 120px;
+  min-height: 84px;
+  max-width: 100%;
+  border: .5px dashed var(--lake-border-strong);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-block);
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-micro);
+  line-height: 1.4;
+  text-align: center;
+  object-fit: contain;
+  cursor: pointer;
+}
+
+/* 平板 / 折叠屏的通用几何已整体迁入 src/mobile/pad/pad.css（261103 A4：data-form-factor 只许出现在那里）。 */
+
+/* ── 261110 底部 Dock（方案 A：五格空间 + 中央悬浮＋）────────────────────────
+ * 取代原首页胶囊（261014 定稿的「搜索·＋·AI」）：空间入口全部下沉到底部（拇指热区），
+ * 顶栏只留「当前空间标题 + 空间内动作 + 搜索 + 云同步（恒可见）」。
+ * z 与旧胶囊同档（--mobile-z-page 之下、toast 之上），不新造层级。 */
+/* 261110 用户点单（参照淘宝）：底栏是**贴边固定栏**（全宽、无圆角、无阴影、顶部一条发丝线），
+   不再用浮起的胶囊条；底部安全区由栏自身让出。 */
+.mb-home-dockwrap {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: calc(var(--mobile-z-page) - 1);
+  pointer-events: none;
+}
+.mb-home-dock {
+  pointer-events: auto;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: start;
+  height: calc(var(--mobile-bottom-bar-height) + var(--mobile-bottom-safe-area));
+  padding: 0 2px var(--mobile-bottom-safe-area);
+  border-top: 0.5px solid var(--lake-border-1);
+  background: var(--lake-bg-panel);
+  box-sizing: border-box;
+}
+.mb-home-dock__item {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-width: 0; height: var(--mobile-bottom-bar-height);
+  padding: 0; border: 0; background: transparent;
+  color: var(--lake-text-3); font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* 选中胶囊的定位锚（::before 贴在这一格内部，不改变五格几何）。 */
+  position: relative;
+  isolation: isolate;
+}
+.mb-home-dock__item:active { color: var(--lake-text-1); }
+/* 261111 用户点单（参照小米商店底栏）：选中项 = **浅色胶囊底**。
+   只加一层背景（不加位移/缩放/阴影），五格几何与底栏高度都不动；颜色走语义令牌，
+   选中口径与桌面一致（底 = --lake-bg-selected，字/图标 = --lake-fg-selected）。
+   胶囊在格内上下/左右内缩，左右内缩取「格宽 1/6」≈ 13px（参照图胶囊约占格宽 2/3）。 */
+.mb-home-dock__item.is-active::before {
+  content: "";
+  position: absolute;
+  inset: 6px 13px;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--lake-bg-selected);
+}
+.mb-home-dock__item.is-active { color: var(--lake-fg-selected); }
+.mb-home-dock__item > svg { flex: 0 0 auto; }
+.mb-home-dock__label {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--lake-font-size-nano); line-height: 1.2;
+}
+.mb-home-dock__item.is-active .mb-home-dock__label { font-weight: var(--lake-font-weight-semibold); }
+/* 中央悬浮「＋」：短按新建面板；长按 260ms + 上滑 = 速记（手势判据 ui/createPress.ts）。 */
+.mb-home-fab {
+  /* 261110 用户点单：**贴右边、悬浮**在固定栏上方（Material 式 FAB），不占五格、不压格子。 */
+  pointer-events: auto; position: absolute; right: var(--mb-page-pad);
+  bottom: calc(100% + 12px);
+  display: flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--lake-accent-ink); color: var(--lake-text-on-accent);
+  box-shadow: var(--lake-shadow-popover); cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  /* 长按上滑速记：必须自己收掉触摸手势（否则一上滑就被判成页面滚动 → pointercancel，速记永远不触发）。 */
+  touch-action: none;
+}
+.mb-home-fab:active { transform: scale(.94); }
+.mb-home-fab.is-revealed { background: var(--lake-accent-ink-hover); }
+.mb-home-fab.is-armed { background: var(--lake-status-ok); }
+.mb-home-fab__tip {
+  position: absolute; bottom: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  padding: 6px 10px; border-radius: var(--lake-radius-sm);
+  background: var(--tooltip-bg, var(--lake-text-1)); color: var(--tooltip-fg, var(--lake-bg-panel));
+  font-size: var(--lake-font-size-tiny); line-height: 1.2; white-space: nowrap;
+}
+/* 顶栏当前空间标题（原中间四个 tab 下沉到 Dock 后，这里只读显示"在哪"）。 */
+.mobile-home-space-title { font-size: var(--lake-font-size-bodyLg); font-weight: var(--lake-font-weight-semibold); letter-spacing: .01em; }
+/* AI 分页骨架（懒 chunk 未就绪时，避免白屏跳动）。 */
+.mb-ai-pane-skeleton { flex: 1; margin: 16px var(--mb-page-pad); border-radius: var(--lake-radius-md); background: var(--lake-bg-block); opacity: .6; }
+/* 冷启动骨架的悬浮＋占位（与 .mb-home-fab 同尺寸，避免数据到达时跳动）。 */
+.mb-skel--fab { position: absolute; right: var(--mb-page-pad); bottom: calc(100% + 12px); width: 52px; height: 52px; border-radius: 50%; }
+
+/* 261110：悬浮＋整体位于 Dock 上方 ⇒ 首页滚动区把「Dock + ＋」一起让出来（只首页作用域，不动工作区/设置）。 */
+.mobile-home .mobile-scroll { padding-bottom: calc(124px + var(--mobile-bottom-safe-area)); }
+/* 261110：内嵌 AI 页底部有输入条 ⇒ 给「Dock + safe」让位，避免被盖住（只在 AI 分页内生效）。 */
+.mobile-tab-pane--ai .mobile-ai-page--embedded { padding-bottom: calc(var(--mobile-bottom-bar-height) + var(--mobile-bottom-safe-area) + 8px); }
+
+/* 261110：设置抽屉下滑关闭的拖动态（禁过渡保跟手）。 */
+.mobile-settings-page.is-dragging { transition: none; }

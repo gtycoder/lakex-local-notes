@@ -1,0 +1,43 @@
+/* 基础层 · 第三方画板（Drawnix / plait）—— 逐字节搬来，勿手改
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。
+   260916 合并注：自研 BoardCard 已在 lakex 迁移中删除（改用 vendor 内置画板卡），
+   原 .board-card-wrapper* / .board-card-guard 规则随之失效，已清理；被动滚轮门控归现役
+   .mindmap-interaction-gate（withCanvasWheelGate 给自定义卡编辑器包的那层）。 */
+
+/* P2: Drawnix board theme background colors. These rules ship in
+   lakex-drawnix-react-board/index.css, whose package.json exports field does
+   not expose CSS, so they must be re-declared here. */
+.plait-board-container.theme-colorful .board-host-svg,
+.plait-board-container.theme-default .board-host-svg {
+  background-color: var(--lake-board-canvas-default);
+}
+
+.plait-board-container.theme-soft .board-host-svg {
+  background-color: var(--lake-board-canvas-soft);
+}
+
+.plait-board-container.theme-retro .board-host-svg {
+  background-color: var(--lake-status-pending-soft);
+}
+
+.plait-board-container.theme-dark .board-host-svg {
+  background-color: var(--lake-board-canvas-dark);
+}
+
+.plait-board-container.theme-starry .board-host-svg {
+  background-color: var(--lake-board-canvas-starry);
+}
+
+/* Embedded mindmap/board cards are passive while the reader scrolls through the
+   document. The gate is behavioral; this class is only a debugging/visual hook. */
+.mindmap-interaction-gate {
+  position: relative;
+}
+
+/* Drawnix owns an internal overflow viewport. Keep it non-scrollable while the
+   card is passive so a wheel passing over the card continues to scroll the
+   document; clicking the card switches the gate back to overflow:auto. */
+.mindmap-interaction-gate[data-canvas-interaction="passive"] .plait-board-container .viewport-container {
+  overflow: hidden;
+}

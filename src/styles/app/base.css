@@ -1,0 +1,63 @@
+/* 基础层 · 复位与骨架（:root 字体栈 / * / html·body·#root / button·input / svg.lucide）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+:root { font-family: var(--lake-font-family); /* 字体栈统一走系统原生：macOS=SF Pro+苹方，Windows=Segoe UI+雅黑 UI；font-synthesis 不能设 none：中文字体（PingFang SC 等）无斜体变体，none 会禁止合成斜体导致 italic 失效 */
+  font-synthesis: style weight;
+  /* 文字渲染对齐思源：灰度抗锯齿 + 最优排版（macOS 下比默认 subpixel 更干净清晰） */
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility;
+  /* 垂直几何栈（单一来源，260923）：顶栏 → 4px 拼接缝 → 面包屑 → 内核工具条。
+     目录 peek 顶边 / 浮层顶 / 阅读态大纲顶都由这三者派生 ⇒ 改高度只改这里（见 docs/PANEL-CONTRACT.md）。
+     --tab-item-height 与顶栏**解耦**（用户 260923：顶栏收窄但标签高度不变）：
+     标签条垂直内距 = (--topbar-height - --tab-item-height)/2，自动居中、不会再裁标签。
+     260923：32 时标签几乎贴顶 → 38。261006 用户「有点宽、上下收窄一点」→ 36 → 34（标签仍按公式居中，红绿灯由 layoutMetrics.ts 同步）。 */
+  --topbar-height: 34px;
+  --breadcrumb-height: 26px;
+  --editor-toolbar-height: 30px;
+  --tab-item-height: 28px;
+  /* 底部文档状态栏的保留高（261111）：状态栏胶囊 26 + bottom 8 + 与浮层 8 呼吸 = 42。
+     内核阅读态大纲是 position:fixed/top:…/bottom:0/z-index:412 的浮层，会盖住状态栏（z 180）；
+     编辑态不冲突（内核把编辑态大纲挂在 .ne-editor-body 里，absolute/z 1）⇒ 只在阅读态按此上收。 */
+  --statusbar-reserve: 42px;
+}
+
+* { box-sizing: border-box; }
+
+/* 图标全局细化：lucide 默认 2px 描边在 14-20px 尺寸下显重，1.75 更轻盈干净（用户要求更简洁的图标观感） */
+svg.lucide { stroke-width: 1.75; }
+
+html, body, #root { height: 100%; }
+
+/* html 必须随 body 一并锁滚动：Lake 内核部分滚动路径（如原生大纲点击定位）会回退
+   document.scrollingElement（=html），而 html 未锁时被滚 42px（=topbar 高）→ 整壳上移、
+   topbar 滚出视野、tab 栏顶到第一行（260916 实测；TROUBLESHOOTING #26 的可见形态）。
+
+   **必须是 `clip`，不能退回 `hidden`**：`hidden` 仍会建立滚动容器，只挡用户滚动、挡不住
+   程序化滚动 —— `.sidebar` 的 `margin-top: 42px` 让外壳多出 42px 可滚区间，于是
+   `body.scrollTop = 42` 依然生效（实测可设），任何 `scrollIntoView` 都会顺手把整壳顶走
+   （260917 实测：切标签触发目录栏跟随定位，顶栏让位失效、面包屑挤进 tab 行）。
+   `clip` 不建立滚动容器 ⇒ 从根上不可滚；**裁剪区域与 `hidden` 完全一致**，弹层（portal +
+   fixed）、各面板自身滚动、sticky 后代均不受影响（260917 实测：下拉/设置浮层/右键菜单/
+   目录栏/编辑区滚动/小记页全部照常）。 */
+html, body { overflow: clip; }
+body { min-width: 320px; min-height: 100%; }
+
+button, input { font: inherit; }
+
+button { cursor: pointer; }
+
+/* ===== Apple-style management shell (Lake editor internals intentionally untouched) ===== */
+:root {
+  /* font-family 单一来源：--lake-font-family（见 themes/base.css）*/
+  font-optical-sizing: auto;
+  /* （原 --shell-* 恒等别名族 7 条已于 261125 审计 T-04 删除：使用点全部恒等替换为 --lake-*，
+     别名定义一并移除；ui-metrics 的 FORBIDDEN 表已补 --shell-* 族防回流。） */
+}
+
+/* ===== 2026-08-06 视觉刷新：A 暖紫灰主调 + C 悬停微卡片 + 去分隔线 + 可读性 =====
+   本轮（260914 第三批）把下方渐变里的浅色字面值一并换成令牌：实测 rail / tab-bar / quick-notes-pane
+   的渐变当前都被 b3/base.css 与 quick-notes.css 的 !important 覆盖（深浅两色都不生效），
+   换令牌在浅色下只差 2~3 个色阶，但一旦哪条覆盖被移除，深色下不会再冒出一块浅色板。
+   260923 审计：本块原来的 --shell-card-shadow / --shell-micro-card 全仓零引用，已删（整块随之移除）。 */
+
+/* ===== 2026-08-13 统一窗口材质 / 思源式浮动面板 ===== */

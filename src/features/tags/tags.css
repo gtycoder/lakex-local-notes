@@ -1,0 +1,280 @@
+/*
+ * 标签空间（P1 一级入口「标签」）：三栏只读聚合视图 + 就地元数据管理。
+ *
+ * 颜色/间距/字号一律走 --lake-* 令牌（无颜色字面量、无字号字面量）；交互视觉复用 kit 的
+ * .ln-row / .ln-btn / .ln-iconbtn / .ln-tabs / .ln-empty，这里只补本页版面（三栏几何 + 预览台）。
+ * 由组件自身 import（与 features/bitable/*.css 同档）；桌面专属，移动端不加载。
+ */
+.tags-space {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--lake-bg-panel);
+}
+
+/* 左目录栏头部（像文档目录栏）：标题 + 总数 +「＋新建标签」「刷新」两个 icon 按钮 */
+.tags-dir__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  /* 左侧与列表同一条内距（标题/按钮与行首对齐）；右侧保持原值。 */
+  padding: var(--lake-space-xs) var(--lake-space-sm) var(--lake-space-xs) calc(var(--lake-space-lg) + var(--lake-space-md));
+  border-bottom: 0.5px solid var(--lake-border-1);
+}
+
+.tags-space__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--lake-space-xs);
+  margin: 0;
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-body);
+  font-weight: var(--lake-font-weight-semibold);
+}
+
+.tags-space__count {
+  margin-right: auto;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 默认 = 窄窗兜底：固定比例、三条栅格（不渲染分隔条列） */
+.tags-space__cols {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(200px, 0.85fr) minmax(270px, 1.35fr) minmax(240px, 1fr);
+  min-height: 0;
+}
+
+/* 窗口够宽时由内联 style 换成「左px 5px 中1fr 5px 右px」五列可拖栅格 */
+.tags-space__cols.is-fallback .tags-split { display: none; }
+
+.tags-dir-pane,
+.tags-aggregate,
+.tags-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.tags-dir-pane,
+.tags-aggregate {
+  border-right: 0.5px solid var(--lake-border-1);
+}
+
+.tags-dir {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  /* 左侧内距对齐目录栏（261106 用户验收：原 4px 太贴边）；右侧保持原内距。 */
+  padding: var(--lake-space-xs) var(--lake-space-xs) var(--lake-space-xs) calc(var(--lake-space-lg) + var(--lake-space-md));
+}
+
+/* 两条可拖分隔条（SplitHandle）：定位类只给宽与拉伸，视觉基线留在 kit 的 .ln-split-handle */
+.tags-split {
+  position: relative;
+  width: 5px;
+  align-self: stretch;
+}
+
+.tags-dir__row {
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-xs);
+  min-width: 0;
+  padding-left: var(--lake-space-lg);
+}
+
+.tags-dir__row.is-dragging { opacity: 0.6; }
+
+.tags-dir__grip {
+  display: inline-flex;
+  flex: none;
+  color: var(--lake-text-4);
+  cursor: grab;
+}
+
+/* 目录行主区 = kit 的 .ln-row__main--row（261110 第二批；行 hover/选中仍由父 .ln-row 负责）。 */
+.tags-dir__name { flex: 1 1 auto; min-width: 0; }
+
+.tags-dir__counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--lake-space-xs);
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+.tags-dir__rename { flex: 1 1 auto; min-width: 0; }
+.tags-dir__danger { color: var(--lake-status-error); }
+
+/* 空目录 CTA 与内联新建输入行 */
+.tags-dir__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--lake-space-sm);
+  padding: var(--lake-space-xs);
+}
+
+/* 行操作入口：**始终可见**（用户验收：hover 才出现等于没有入口）；hover/打开时只做底色高亮 */
+.tags-dir__more { flex: none; }
+.tags-dir__more:hover,
+.tags-dir__more.is-active { background: var(--lake-bg-hover); }
+
+.tags-aggregate { gap: var(--lake-space-xs); padding: var(--lake-space-sm); overflow-y: auto; }
+
+.tags-aggregate__tabs { align-self: flex-start; }
+
+/* 中栏说明：主文案（条数）+ 右侧弱化时间，一行两段（用户 261106：去掉「」和分号） */
+.tags-aggregate__hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px var(--lake-space-md);
+  margin: 0;
+}
+
+.tags-aggregate__hint-main {
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+  font-weight: var(--lake-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.tags-aggregate__hint-meta {
+  margin-left: auto;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-nano);
+  font-variant-numeric: tabular-nums;
+}
+
+.tags-aggregate__groups { display: flex; flex-direction: column; gap: var(--lake-space-md); }
+
+.tags-aggregate__group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-xs);
+  margin: 0 0 var(--lake-space-xs);
+  color: var(--lake-text-2);
+  font-size: var(--lake-font-size-tiny);
+  font-weight: var(--lake-font-weight-semibold);
+}
+
+.tags-aggregate__list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+
+/* 行 = 主区按钮 + 「移除该标签」（悬停/键盘聚焦出现；可逆动作） */
+.tags-aggregate__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding-right: 2px;
+}
+
+/* 聚合行主区 = kit 的 .ln-row__main--row（261110 第二批）。 */
+
+.tags-aggregate__remove {
+  flex: none;
+  opacity: 0;
+  color: var(--lake-text-4);
+}
+
+.tags-aggregate__row:hover .tags-aggregate__remove,
+.tags-aggregate__row:focus-within .tags-aggregate__remove { opacity: 1; }
+
+.tags-aggregate__remove:hover { color: var(--lake-text-2); }
+
+.tags-aggregate__row-title { flex: 1 1 auto; min-width: 0; }
+
+.tags-aggregate__row-time {
+  flex: none;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+.tags-preview { padding: var(--lake-space-sm); }
+
+.tags-preview__head {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  align-items: center;
+  gap: var(--lake-space-sm);
+  padding-bottom: var(--lake-space-sm);
+  border-bottom: 0.5px solid var(--lake-border-1);
+}
+
+.tags-preview__kind {
+  flex: none;
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-tiny);
+}
+
+.tags-preview__title { flex: 1 1 auto; min-width: 0; color: var(--lake-text-1); }
+
+.tags-preview__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: var(--lake-space-sm); }
+
+.tags-empty {
+  margin: var(--lake-space-md) 0;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+}
+
+.tags-empty--inset { margin: var(--lake-space-sm) 0; }
+
+.tags-merge-dialog__hint { margin: 0 0 var(--lake-space-sm); color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.tags-merge-dialog__list { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.tags-merge-dialog__footer { display: flex; justify-content: flex-end; margin-top: var(--lake-space-sm); }
+/* ===== 261106 用户验收：右栏预览改版 ===== */
+/* 文档预览只显示少量信息（类型/标题/更新时间），整卡点击 = 打开文档；不再内嵌正文。 */
+.tags-preview__open-doc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lake-space-sm);
+  width: 100%;
+  padding: var(--lake-space-xl);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-bg-panel);
+  color: var(--lake-text-1);
+  text-align: left;
+  cursor: pointer;
+}
+.tags-preview__open-doc:hover { background: var(--lake-bg-hover); }
+.tags-preview__open-doc-kind { color: var(--lake-text-4); font-size: var(--lake-font-size-tiny); }
+.tags-preview__open-doc-title { font-size: var(--lake-font-size-bodyLg); font-weight: var(--lake-font-weight-semibold); }
+.tags-preview__open-doc-meta { color: var(--lake-text-3); font-size: var(--lake-font-size-tiny); }
+.tags-preview__open-doc-hint { margin-top: var(--lake-space-md); color: var(--lake-accent-text); font-size: var(--lake-font-size-tiny); }
+
+/* 小记预览 = 卡片 + 限高（令牌 240px，超出渐隐）+ 展开/收起（在右栏内展开全文，不跳空间）。 */
+.tags-preview__note-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lake-space-sm);
+  padding: var(--lake-space-lg);
+  border: 0.5px solid var(--lake-border-1);
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-bg-panel);
+}
+.tags-preview__note-body { position: relative; max-height: var(--lake-preview-note-max-h); overflow: hidden; }
+.tags-preview__note-body::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--lake-space-huge);
+  background: linear-gradient(to bottom, transparent, var(--lake-bg-panel));
+}
+.tags-preview__note-card.is-expanded .tags-preview__note-body { max-height: 60vh; overflow-y: auto; }
+.tags-preview__note-card.is-expanded .tags-preview__note-body::after { content: none; }
+.tags-preview__note-actions { display: flex; justify-content: flex-end; gap: var(--lake-space-sm); }

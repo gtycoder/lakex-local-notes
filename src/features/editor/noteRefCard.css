@@ -1,0 +1,38 @@
+/* 「文档引用」卡片（261008 R2）：只补**本卡特有的布局**；表面/行/按钮/输入框全部复用 kit 原语。 */
+.ne-note-ref {
+  display: flex;
+  align-items: center;
+  gap: var(--lake-space-sm);
+  padding: var(--lake-space-sm) var(--lake-space-md);
+}
+.ne-note-ref--plain { justify-content: flex-start; }
+.ne-note-ref__title {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  /* 与内核链接同源：用**内核自己的链接色令牌**（用户 261008：链接/附件是鲜艳主题色，我们过去用的
+     --lake-accent-text 偏深）。这是内核 token，不是自造色值，也不进颜色字面量护栏。 */
+  color: var(--lakex-editor-text-link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* 内核链接静息态**没有下划线**（实例实测 text-decoration: none）⇒ 我们也不加，只留 hover 变深一档。
+   （截图里那条橙色下划线是内核的"选中/激活"指示，不是静息样式，别照抄。） */
+.ne-note-ref__title:hover { text-decoration: none; }
+.ne-note-ref__title--gone { color: var(--lake-status-error); cursor: default; }
+.ne-note-ref__kind {
+  flex: 0 0 auto;
+  color: var(--lake-text-3);
+  font-size: var(--lake-font-size-small);
+}
+.ne-note-ref-dialog__search { width: 100%; margin-bottom: var(--lake-space-md); }
+.ne-note-ref-dialog__list { max-height: 320px; overflow: auto; }
+.ne-note-ref-dialog__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--lake-space-md);
+  width: 100%;
+}

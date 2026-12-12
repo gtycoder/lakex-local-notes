@@ -1,0 +1,291 @@
+/* 基础层 · 编辑器基础（.ne-* / lake-editor / 原生 TOC）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+/* 编辑器正文不单独设字体：vendor style.css 的内置栈会让拉丁字符命中苹方（观感像云端 Web 而非
+   原生应用），统一由全局 --lake-font-family 覆盖（macOS=SF Pro+苹方，Windows=Segoe UI+雅黑 UI，
+   见 styles/app/base.css 顶部），此处不再重复声明。 */
+
+/* 正文左内距：内核默认只给 40px，而块手柄簇需要 54px（命中区 34 + 标题折叠钮 20）⇒
+   实测 H1 手柄会被画到 x=-14（半个出窗口）。这里显式给 56px（54 + 2 余量），让手柄簇始终
+   留在窗口内，也给左侧目录的隐形热区（10px）留出安全边界。属压内核默认（40px 写在内核样式里）。
+   移动端不受影响：mobile.css 对 .ne-engine 的 padding 有 !important 归零。 */
+.lake-editor-mount .ne-engine { padding-left: 56px; }
+
+/* 引擎高度 = **可视区**，不是内核预设的 1024px（261111 用户报「新建空白文档也能往下滚」）。
+   内核 `.ne-layout-mode-fixed/.ne-layout-mode-adapt .ne-engine { min-height:1024px }` 是给**独立整页编辑器**
+   写的（见 LAKEX-CONTRACT §5.36；移动端早已在 mobile.css 归零）。我们的文档面板可视高常 < 1024 ⇒
+   空文档 scrollHeight 1025 / clientHeight 706，凭空多出 319px 可滚区。
+   修法：把内核那四层盒子钉成 `height:100%`（父级 `.ne-editor-wrap-content` 有确定高），
+   引擎自身 `min-height:100%` ⇒ 撑满可视区、内容多了继续长；**不能只写 min-height:0**
+   （那样引擎只有内容高，正文下方的空白区点不到光标：实测点到的是选区浮栏宿主）。
+   作用域限 `.ne-doc-major-editor`（文档版式）：小记的 note 版式有自己的 40vh 口径，不动。 */
+.lake-editor-mount.ne-doc-major-editor .ne-editor-outer-wrap-box,
+.lake-editor-mount.ne-doc-major-editor .ne-editor-wrap-box,
+.lake-editor-mount.ne-doc-major-editor .ne-editor-box,
+.lake-editor-mount.ne-doc-major-editor .ne-engine-box { height: 100%; min-height: 0; }
+.lake-editor-mount.ne-doc-major-editor .ne-engine { min-height: 100%; }
+
+/* 块手柄「可见图标」在命中盒内右移、贴紧正文（260923 用户要求：只往右挪、尺寸不变）。
+   vendor 的排布 = 外层 .ne-block-hover-handle（34px 命中盒，left 由 JS inline 算）+ 内层
+   .ne-block-handle-inner（24px 图标，靠 padding-left: 6px 靠左）⇒ 图标右缘离正文还差 4px。
+   **只挪图标、不挪命中盒**：盒子右缘本就与正文齐平，再往右会盖住正文首字、抢掉首字点击。
+   上限就是这 4px（标题块同理：图标右缘与 20px 折叠钮之间也是 4px）；这里取 3px、留 1px 呼吸。
+   用 translate（transform 属性，vendor 未声明该属性）⇒ 不受「unlayered 胜 layered」影响、无需 !important。 */
+.ne-block-hover-handle .ne-block-handle-inner { translate: 3px 0; }
+
+@media (min-width: 761px) {
+  .lake-editor-mount .ne-engine { padding-right: 56px; }
+}
+
+/* 打开/切换文档时**不再**给挂载点做透明度淡入（260916）：
+   早期（锁定功能引入时）虽写了 `@starting-style{.lake-editor-mount{opacity:0}}`，但当时没有配套的
+   transition/animation ⇒ 该声明无效果、切换是"直接替换"，用户观感稳定不闪。后来（SiYuan shell 改造）
+   补上了 `animation: lake-mount-fade-in 180ms`，反而把「重建期间的空档」放大成一次明显的淡入闪烁
+   —— 用户反馈"锁定/解锁太闪，早期不是这样"。故淡入（含配套 transition 与 keyframes）已全部移除，
+   空档改由旧实例延迟销毁兜住（见下方 .is-outgoing）。 */
+
+.lake-editor-tab {
+  grid-area: 1 / 1;
+  min-height: 0;
+  height: 100%;
+  /* 261125 审计 M-04：原 EditorTab.tsx 内联 style 的静态 width:100% 收进类规则（组件不写 style={{}}）。 */
+  width: 100%;
+  /* 261008：面包屑下沉为**文档宿主自己的一部分**（每栏一条）⇒ 宿主内改纵向两段：面包屑 + 编辑器主体。 */
+  display: flex;
+  flex-direction: column;
+  /* 定位上下文：锁定态阅读大纲（内核自己挂载、fixed 定位）位置由下方规则微调 */
+  position: relative;
+  /* 虚拟渲染 + TOC 固定定位：滚动层必须是 Lake 原生内部容器 .ne-editor-wrap。
+     TOC 侧边栏是 absolute 钉在 .ne-editor-body 上的，若外层 .lake-editor-tab
+     滚动，整个 body（含 TOC）会被滚出视口（现象：大纲只在顶部、到底消失）。
+     .lake-editor-tab 只做固定高度外壳，滚动交给 .ne-editor-wrap（见下高度链）。 */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ===== Fix: multi-tab layout overrides ===== */
+/* In multi-tab mode, the tab panel is absolutely positioned with its own scroll.
+   The .lake-editor min-height and padding-bottom from single-editor mode cause
+   a large blank bar at the bottom. Override them here. */
+.lake-editor-tab .lake-editor-mount {
+  min-height: auto;
+  /* 高度链（关键）：mount 填满标签 → .ne-editor 填满 mount →
+     .ne-editor-body 触发 Lake 规则 height:calc(100% - 50px) →
+     .ne-editor-wrap 触发 height:100%; overflow-y:auto 成为真实滚动容器。
+     此前 mount 高度 auto 被内容撑高，Lake 内部滚动从未生效。 */
+  height: 100%;
+}
+
+/* The .lake-editor inside a tab should fill the tab without extra min-height */
+.lake-editor-tab .lake-editor {
+  min-height: auto;
+  padding-bottom: 40px;
+}
+
+/* ===== Fix: Codeblock — pure auto-height + max-height cap ===== */
+/* No manual resize; height always follows content.
+   Long code scrolls internally via max-height cap. */
+.ne-codeblock,
+.ne-codeblock.ne-codeblock-height-limit {
+  height: auto;
+  max-height: none;
+}
+
+.ne-codeblock .ne-codeblock-inner {
+  height: auto;
+  max-height: 600px;
+  overflow-y: auto;
+  overflow-x: auto;
+  /* 空代码块也要有可点击/可编辑的空间，不能塌成细条。 */
+  min-height: 24px;
+}
+
+.ne-codeblock .CodeMirror {
+  height: auto;
+  min-height: 24px;
+}
+
+.ne-codeblock .cm-editor {
+  min-height: 24px;
+}
+
+.ne-codeblock .CodeMirror-scroll {
+  height: auto;
+  overflow: visible;
+}
+
+.ne-codeblock .CodeMirror-sizer {
+  min-height: 0;
+}
+
+/* Hide the card-resizer drag handle on codeblocks — we don't support manual resize.
+   DOM structure: ne-card[data-card-name="codeblock"] > ne-card-root > .ne-card-resizer
+   The resizer is a SIBLING of .ne-card-container (which holds .ne-codeblock),
+   so we must target it via the ne-card ancestor, NOT via .ne-codeblock. */
+ne-card[data-card-name="codeblock"] .ne-card-resizer,
+ne-card[data-card-name="codeblock"] .ne-card-resizer-trigger,
+ne-card[data-card-name="codeblock"] .ne-card-resizer-root,
+ne-card[data-card-name="codeblock"] .ne-card-resizer-content,
+ne-card[data-card-name="codeblock"] .ne-card-resizer-mask {
+  display: none;
+  height: 0;
+  width: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Collapsed codeblock */
+.ne-codeblock.ne-codeblock-collapsed .ne-codeblock-inner {
+  max-height: 200px;
+  overflow: hidden;
+}
+
+.lake-editor-tab { min-width: 0; }
+
+/* 261008：面包屑 + 编辑器主体（flex 列）——主体吃掉剩余高度，内部百分比高度链照旧解析。
+ * 261125 M-01：本处同名副本（flex/min-height）已被 features/outline/outline.css 的基础布局规则压死
+ *（同层后加载者胜；该条是「编辑器挂载列」的基础值的唯一来源，见 outline.css 头注释 W6）⇒ 整条删除。 */
+
+/* ===== 2026-08-06 只读锁（原生 Viewer）===== */
+/* 锁定标签：viewer 无工具栏；正文色略降暗示只读 */
+.lake-editor.lake-locked .ne-engine { color: var(--lake-text-2); }
+
+/* 锁定态（原生 Viewer）几何对齐编辑态：
+   - .ne-viewer 作为滚动容器（编辑态是 .ne-editor-wrap），否则锁后无法滚动；
+   - .ne-viewer-body 内边距对齐 .ne-engine，避免正文贴边。 */
+@media (min-width: 761px) {
+  .lake-editor-tab .lake-editor-mount .ne-viewer {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .lake-editor-tab .ne-viewer-body {
+    padding: 28px 56px 100px 40px;
+  }
+}
+
+/* 锁定态阅读大纲：样式全部沿用内核（内核把它挂在自己的 viewer 根节点里：底色/边框/悬停展开
+   都是内核的）。这里只调位置——内核默认 fixed; top:60px; right:0 是语雀「无外壳阅读页」口径，
+   我们顶上多一层 tab 栏 + 面包屑、右侧还有文档滚动条，所以下移到正文区顶部、右侧留出滚动条。 */
+.lake-editor-tab .ne-viewer-toc-sidebar {
+  top: calc(var(--topbar-height) + 4px + var(--breadcrumb-height));   /* = 顶栏 + pane 拼接缝 + 面包屑（正文区顶部）；随令牌联动 */
+  right: 15px;
+}
+/* 大纲展开（内核状态标记 ne-viewer-toc-pin="true"，305px 浮层）时正文让位；
+   收纳迷你条（39px）时正文基础内边距已够，不用另加。 */
+.lake-editor-tab:not(.native-toc-hidden) .ne-viewer[ne-viewer-toc-pin="true"] .ne-viewer-body { padding-right: 336px; }
+/* 阅读态大纲是内核的 fixed 浮层（.ne-viewer-toc-sidebar：position:fixed / bottom:0 / z-index:412），
+   bottom:0 会一直铺到视口底、压住底部文档状态栏（z 180，261111 用户截图：弹出/固定/收起三态都盖住）。
+   编辑态不冲突——内核把编辑态大纲挂在 .ne-editor-body 里（absolute / z 1），状态栏本来就画在它上面。
+   这里在「状态栏实际存在」时（:has，仅知识库文档页）把浮层底边上收到状态栏之上；其他空间没有状态栏也就不留空。 */
+.app-shell:has(.document-statusbar) .lake-editor-tab .ne-viewer-toc-sidebar {
+  bottom: var(--statusbar-reserve);
+}
+
+/* 锁/编辑切换会重建 Lake 实例：**不做**淡入（见文件上方说明）。
+   早期那版 180ms 淡入反而把重建空档放大成闪烁，故移除；改由「旧实例延后销毁」兜住空档。
+   旧实例层（EditorTab 标记）：绝对铺满、盖在新实例之上继续显示旧内容，等新实例首屏渲染出
+   正文后整层移除 —— 移除即切换，中间没有空白帧（260916 消除锁定/解锁白屏闪烁）。
+   期间不吃事件；旧实例自身滚动位置未被触碰，因此过渡结束时是原地切换。 */
+.lake-editor-tab > .lake-editor-main > .is-outgoing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.trash-preview-viewer .lake-editor-mount { min-height: 100%; }
+
+.history-preview-viewer .lake-editor-mount { min-height: 100%; }
+
+/* 附件（文件）卡：无论是否 hover 都不渲染背景/描边/阴影。
+   覆盖 Lake 默认 .ne-viewer 的 :hover/.ne-card-hovered 背景，以及 block 卡的 outline。 */
+.ne-editor ne-card[data-card-name="file"] .ne-card-file,
+.ne-editor ne-card[data-card-name="file"].ne-card-hovered,
+.ne-editor ne-card[data-card-name="file"].ne-card-hovered .ne-card-file,
+.ne-viewer ne-card[data-card-name="file"]:hover .ne-card-file,
+.ne-viewer ne-card[data-card-name="file"].ne-card-hovered .ne-card-file,
+.ne-viewer ne-card[data-card-name="file"].ne-card-hovered,
+ne-card[data-card-name="file"] .ne-card-file {
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+/* ===== 卡片/表格「全屏」(内核 maxView) 适配我们的窗口外壳 =====
+   内核 `.ne-ui-max-view{position:fixed;inset:0;z-index:1000}` 是为「无外壳的独立编辑器」设计的；
+   在我们带 activity rail / 侧栏 / 顶栏标签的窗口里，它会盖住整个窗口（现象：表格缩在左上、外壳被压在
+   下面 → "窗口错乱"）。适配：把 maxView 限定在文档区（`.document-pane`）内绝对定位，保留外壳；
+   顺带让内核的「返回文档」退出按钮有正常布局（不限定定位时它实测是 0×0，用户没有可见的退出入口，
+   只能盲按 Esc）；Esc 退出本就可用于内核。 */
+.document-pane { position: relative; }
+.document-pane .lake-editor-mount.ne-ui-max-view {
+  position: absolute;
+  inset: 0;
+  z-index: 30; /* 低于顶栏标签(z400)/侧栏(z250)/状态栏(z180)：外壳始终可见 */
+  height: auto;
+}
+
+/* ── P7-c 归并：原 src/styles/editor.css 的内容并入此处（两者在 legacy 层内原本相邻，
+ * 且经选择器比对**无中间文件重叠** ⇒ 层叠等价；同名文件对 4 → 3）。 ── */
+/* 编辑器桥接层（原 editor-bridge.css，260916 按职责定名；后续 S3 会把 styles.css 里
+   属于编辑器域的规则一并并进来，最终成为编辑器域的唯一来源）。 */
+
+/* 搜索命中 = 静态命中环（261125 审计 R-03①「直接删脉冲」+ M-03 动效护栏存量清理）：
+ * 原 900ms ease-in-out 背景脉冲属 DESIGN Motion 禁止的装饰性过渡（离档时长 + 自造曲线 + 动背景）；
+ * 静态环保留、命中类 1800ms 生命周期不动（editorViewport.ts）。 */
+.lake-search-hit-target {
+  outline: 2px solid color-mix(in srgb, var(--lake-accent) 72%, transparent);
+  outline-offset: 4px;
+  border-radius: var(--lake-radius-2xs);
+}
+
+.board-card-loading { display: grid; place-items: center; min-height: 200px; color: var(--lake-text-3); background: color-mix(in srgb, var(--lake-bg-panel) 88%, transparent); font-size: var(--lake-font-size-tiny); }
+
+/* #6b 桌面编辑器工具栏变窄：vendor 默认 .ne-ui-toolbar{height:50px}，压到 --editor-toolbar-height（261006 再收到 30px）。
+   原 34px 下限来自内核两个 32px 的「正文 / 字号」下拉触发器（.ant-dropdown-trigger，antd 默认 32px）⇒
+   这里一并把它们压到 26px（与其它工具按钮一致），30px 容器 flex 居中不裁切（2px 余量）。
+   仅桌面生效；本层晚于 vendor 加载、选择器特异性更高，稳定覆盖。 */
+@media (min-width: 761px) {
+  .lake-editor-mount .ne-ui-toolbar { height: var(--editor-toolbar-height); }
+  .lake-editor-mount .ne-ui-toolbar .ant-dropdown-trigger,
+  .lake-editor-mount .ne-ui-toolbar .ne-ui-toolbar-color-button { height: 26px; }
+}
+
+/* ── 以下规则自 `src/styles/ui-polish.css` 按职责并入（260916 S2/S3，只搬家不改声明）：编辑器正文覆盖 ── */
+/* 文字色令牌单一来源见 tokens.css（此处曾重复定义 :root 覆盖，已收敛） */
+.document-pane .lake-editor-mount .ne-engine,
+.document-pane .lake-editor-mount .ne-viewer-body {
+  color: var(--lake-text-1);
+}
+
+.document-pane .lake-editor-mount .ne-engine h1,
+.document-pane .lake-editor-mount .ne-engine h2,
+.document-pane .lake-editor-mount .ne-engine h3,
+.document-pane .lake-editor-mount .ne-viewer-body h1,
+.document-pane .lake-editor-mount .ne-viewer-body h2,
+.document-pane .lake-editor-mount .ne-viewer-body h3 {
+  color: var(--lake-text-1);
+}
+
+/* ── 编辑器懒加载骨架（261111，task-16）────────────────────────────────────────
+ * Suspense fallback 由「一行文字」改为与编辑器同构的静态占位：顶栏条 + 正文行（composer 变体只留正文行）。
+ * 几何全部由宿主决定，不写死大 px：
+ *   · document = .tab-panels 的 grid 子项 ⇒ grid-column:1/-1 + grid-row:1 同时覆盖普通与分屏两栏，
+ *     高度由 grid 行的 1fr 拉伸（不需要 height:100% 或视口单位）；
+ *   · composer = 外层 .quick-note-editor 已有 flex:1 + min-height 槽位 ⇒ 这里只 flex:1 填满。
+ * 纯静态、无动画（DESIGN：不做装饰性动效）；颜色/圆角/间距全走 --lake-* 令牌，0.5px 发丝边，无 !important。
+ * 可访问名：视觉隐藏文案走 a11y 层的 .a11y-visually-hidden（组件里不写 clip/内联样式）。 */
+.editor-skeleton { grid-column: 1 / -1; grid-row: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: var(--lake-space-xl); background: var(--lake-bg-panel); overflow: hidden; }
+.editor-skeleton--composer { flex: 1 1 auto; padding: var(--lake-space-md); background: transparent; }
+.editor-skeleton__toolbar { display: flex; flex: 0 0 auto; align-items: center; gap: var(--lake-space-sm); min-height: var(--lake-ctl-h); padding-bottom: var(--lake-space-md); border-bottom: 0.5px solid var(--lake-border-1); }
+.editor-skeleton__pill { display: block; width: 64px; height: 18px; border-radius: var(--lake-radius-2xs); background: var(--lake-bg-block); }
+.editor-skeleton__pill--short { width: 40px; }
+.editor-skeleton__pill--tiny { width: 22px; }
+.editor-skeleton__spacer { flex: 1 1 auto; }
+.editor-skeleton__body { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--lake-space-sm); min-height: 0; padding-top: var(--lake-space-xxl); }
+.editor-skeleton__line { display: block; flex: 0 0 auto; height: 12px; border-radius: var(--lake-radius-2xs); background: var(--lake-bg-block); }
+.editor-skeleton__line--title { width: 38%; height: 22px; margin-bottom: var(--lake-space-xs); }
+.editor-skeleton__line--w90 { width: 90%; }
+.editor-skeleton__line--w70 { width: 70%; }

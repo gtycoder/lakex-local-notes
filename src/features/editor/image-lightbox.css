@@ -1,0 +1,94 @@
+/* 图片放大预览 Lightbox（桌面 + 移动端共用）
+   背景：思源式模糊（backdrop-filter 模糊文档内容，非全黑遮罩）——用户确认 */
+.image-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--lake-media-scrim);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+  animation: image-lightbox-fade .16s ease;
+}
+@keyframes image-lightbox-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* 长按动作菜单（261124 用户点单「长按图片浮窗菜单」）：小浮出菜单 + 独立遮罩（只关菜单）。 */
+.image-lightbox__menu-scrim { position: fixed; inset: 0; z-index: 2; }
+.image-lightbox__menu {
+  position: fixed; z-index: 3; min-width: 160px; padding: 4px;
+  background: var(--lake-bg-panel); border-radius: var(--lake-radius-md);
+  box-shadow: var(--lake-shadow-popover);
+  animation: image-lightbox-menu-in .12s ease;
+}
+.image-lightbox__menu-item {
+  display: block; width: 100%; padding: 10px 14px; text-align: left;
+  background: none; border: 0; cursor: pointer;
+  /* 261124 修 ui-metrics 红：--lake-font-size-base 从未定义（未定义 var ⇒ 整条声明失效、静默继承）。14px = 与失效时的继承值同档，观感不变。 */
+  color: var(--lake-text-1); font-size: var(--lake-font-size-body);
+}
+.image-lightbox__menu-item:active { background: var(--lake-bg-block); }
+.image-lightbox__menu-item--cancel { color: var(--lake-text-3); border-top: .5px solid var(--lake-border-1); }
+@keyframes image-lightbox-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.image-lightbox__stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.image-lightbox img {
+  border-radius: var(--lake-radius-hairline);
+  box-shadow: var(--lake-media-img-shadow);
+  will-change: transform;
+}
+.image-lightbox__toolbar {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--lake-media-toolbar);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--lake-media-toolbar-shadow);
+  user-select: none;
+}
+.image-lightbox__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lake-media-on);
+  cursor: pointer;
+}
+.image-lightbox__btn:hover { background: var(--lake-media-btn-hover-2); }
+.image-lightbox__btn:disabled { opacity: 0.35; cursor: default; }
+.image-lightbox__btn:hover:disabled { background: transparent; }
+.image-lightbox__close { color: var(--lake-media-danger); }
+.image-lightbox__count {
+  min-width: 52px;
+  text-align: center;
+  color: var(--lake-media-on-soft);
+  font-size: var(--lake-font-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.image-lightbox__divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--lake-media-divider);
+}

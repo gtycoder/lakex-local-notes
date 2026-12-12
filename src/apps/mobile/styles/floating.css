@@ -1,0 +1,261 @@
+/* ── 移动端浮层原语（P3，261012）────────────────────────────────────────────
+ * 口径（docs/MOBILE-DESIGN.md §5.4 / §6 P3；用户 261012 定稿 C1）：
+ *   · **不建 mb-dialog**：破坏性确认改 ActionSheet，其余（属性/历史/大纲/目录/搜索/新建）统一底部 Sheet
+ *     —— 移动端不再需要「居中对话框」这一形态（避免死原语，AGENTS §3#17）。
+ *   · 触屏可关：遮罩点击 + 下拉（组件侧已接 useSwipeToClose）+ 安卓返回键（backStack）。
+ *   · 避让安全区：底部 padding 走 --mobile-bottom-safe-area；顶部贴 status bar 的内容不走这里。
+ *   · 定位/层序**只在本文件**（层序令牌 = tokens.css 的 --mobile-z-*；P7 收尾时与 --lake-z-* 对齐）。
+ * 结构契约：
+ *   Sheet       .mb-scrim + .mb-sheet > (.mb-sheet__grab, .mb-sheet__head > .mb-sheet__title, .mb-sheet__body)
+ *   ActionSheet .mb-scrim + .mb-actionsheet > .mb-actionsheet__group > .mb-actionsheet__item[--danger] + .mb-actionsheet__cancel
+ *   Toast       .mb-toast-host > .mb-toast[--error] > (.mb-toast__text, .mb-toast__detail, .mb-toast__close)
+ * 迁移期说明：这些原语是 .mobile-sheet* / .mobile-dialog* / .mobile-toast* / .mobile-menu* 的**替代**，
+ * 旧类随各组件迁完后删除（不许两套并存）。 */
+
+/* ── 遮罩（唯一来源）──────────────────────────────────────────────────
+ * 两种进场各一件（同一表面/同一层序，不是两套视觉）：
+ *   .mb-scrim        = **挂载即淡入**（组件用 {open && …} 条件渲染：属性/搜索/新建/大纲/文档列表）
+ *   .mb-scrim--state = 常挂载 + .is-open 切换（组件自带 presence 状态：菜单 Sheet / ActionSheet，
+ *                      这样关闭时遮罩能跟着面板一起淡出）
+ * 下滑跟手（261209）：拖动进度由 useSwipeDownDismiss 写到 scrim 与 sheet 的共同祖先
+ *   （--mb-sheet-drag，0..1）；scrim 透明度按它递减，松手清掉变量 ⇒ 回到完全展开。
+ *   入场动画（mb-fade-in）语义不变：动画期间动画值优先，播完才落到这条声明（默认 0 ⇒ 1）。 */
+.mb-scrim {
+  position: fixed; inset: 0; z-index: var(--mobile-z-sheet-mask);
+  background: var(--lake-scrim); animation: mb-fade-in var(--mobile-duration-panel) var(--mobile-ease-out);
+  opacity: calc(1 - var(--mb-sheet-drag, 0));
+}
+.mb-scrim--state {
+  position: fixed; inset: 0; z-index: var(--mobile-z-sheet-mask);
+  background: var(--lake-scrim); opacity: 0; animation: none;
+  transition: opacity var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mb-scrim--state.is-open { opacity: 1; }
+@keyframes mb-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── 底部 Sheet ─────────────────────────────────────────────────────── */
+/* 进场 = 挂载动画（组件用 {open && …} 渲染）；层序走 --mobile-z-* 令牌，不写魔法数字 */
+/* v2（261107）：顶角 28（--mb-radius-sheet）+ **头部玻璃**、body 仍是实色纸面。
+ * 根节点透明是玻璃头能"透出"页面内容的前提（头部半透明 + 背景模糊，body 自己铺 --lake-bg-panel）；
+ * 无 head/body 结构的变体（.mb-sheet--create）另行铺实色，见文件下方。 */
+.mb-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--mobile-z-sheet);
+  display: flex; flex-direction: column;
+  /* 261110 用户点单：固定半屏（内容少也不缩成小条；内容多则 body 内滚），不再随内容高度自适应。 */
+  height: 50dvh; max-height: 90dvh;
+  /* 下滑关闭：跟手位移靠内联 transform，松手回弹靠这条过渡（拖动期间由 .is-dragging 关掉）。 */
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+  border-radius: var(--mb-radius-sheet) var(--mb-radius-sheet) 0 0;
+  background: transparent; color: var(--lake-text-1);
+  box-shadow: var(--lake-shadow-popover); scrollbar-width: none;
+  animation: mb-sheet-in var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+@keyframes mb-sheet-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.mb-sheet::-webkit-scrollbar { display: none; }
+.mb-sheet__grab { display: none; }   /* grabber 统一由头部提供（避免两处重复） */
+.mb-sheet__head {
+  position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  /* 261110 用户点单：Sheet 头部偏厚是**原语问题** ⇒ 直接改这里（56 → 44，上内距 8 → 4），
+     所有 Sheet 一起变；不再按调用方逐个覆盖。 */
+  gap: 8px; min-height: 44px; padding: 4px var(--mb-page-pad) 0 var(--mb-page-pad);
+  touch-action: none;
+  /* v2 头部玻璃底：--mb-glass-bg + 顶栏同一档模糊（--mb-blur-bar，只用于固定功能层）；
+     grabber 仍是 .mb-sheet__head::before 的 32×4，不动。 */
+  border-radius: var(--mb-radius-sheet) var(--mb-radius-sheet) 0 0;
+  background: var(--mb-glass-bg);
+  box-shadow: inset 0 .5px 0 var(--mb-glass-highlight);
+}
+.mb-sheet__head::before {
+  content: ""; position: absolute; top: 6px; left: calc(50% - 16px); width: 32px; height: 4px;
+  border-radius: var(--lake-radius-hairline); background: var(--lake-text-3); opacity: .45;
+}
+.mb-sheet__title {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  /* 18 → 16（bodyMd 档）：头部 44 之后 18 会显得头重脚轻 */
+  font-size: var(--lake-font-size-bodyMd); font-weight: var(--lake-font-weight-semibold);
+  line-height: var(--lake-line-height-tight); color: var(--lake-text-1);
+}
+/* 头部变薄后，里面的关闭按钮跟着收到 40/18（顶栏的 .mobile-icon-btn 仍是 52/20，不扩散）。 */
+.mb-sheet__head .mobile-icon-btn { width: 40px; height: 40px; }
+.mb-sheet__head .mobile-icon-btn > svg { width: 18px; height: 18px; }
+.mb-sheet__body {
+  flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0 calc(16px + var(--mobile-bottom-safe-area));
+  background: var(--lake-bg-panel);
+  scrollbar-width: none;
+}
+.mb-sheet__body::-webkit-scrollbar { display: none; }
+/* 横向内距必须 = 页内距：头部标题由 head 的 --mb-page-pad 定位，body 写 18px 时
+ * 标题 16 / 表单 18 差 2px（261029 实测「粘贴迁移码」面板）。 */
+.mb-sheet__body--form { padding: var(--mb-page-pad) var(--mb-page-pad) calc(20px + var(--mobile-bottom-safe-area)); }
+/* 261119 按钮边界审计 B-3：body 与 foot 各消费一次安全区 = 短内容弹窗「末行内容 ↔ 按钮」空档过大。
+ * 有 foot（> .mb-sheet__foot）时 body 底内距退回纯间距，安全区只由 foot 消费一次（贴边口径与首页 Dock/胶囊同源）。
+ * 无 foot 的 Sheet（菜单/列表型）保持 16/20+safe 的滚动末端让位不变。 */
+.mb-sheet:has(> .mb-sheet__foot) .mb-sheet__body { padding-bottom: var(--lake-space-md); }
+/* 261106 task-94：批量移动的目录树列表**自身可滚动**（矮屏/键盘弹起时不被 Sheet 外层裁掉、不依赖外层滚动）。 */
+.mb-tree-list { max-height: min(52dvh, 460px); overflow-y: auto; overscroll-behavior: contain; }
+/* Sheet 底栏（footer 槽）：唯一来源 —— 左右与正文同页内距、底部让开安全区。
+ * 使用方只写「一行容器 + .mb-btn」，不要各自再写 padding（261030：四个 bitable 面板曾各写一套）。 */
+.mb-sheet__foot {
+  /* 261119 B-11：允许换行（双长标签/动态字号下不再横溢出；单行视觉不变）。 */
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--lake-space-md);
+  padding: var(--lake-space-md) var(--mb-page-pad) calc(var(--lake-space-xxl) + var(--mobile-bottom-safe-area));
+  border-top: .5px solid var(--lake-border-2);
+  background: var(--lake-bg-panel);
+}
+/* （261013 A 批：浮层内空态改用 .mb-empty.mb-empty--inset —— 见 kit.css，空态只有一处定义。） */
+.mb-sheet--search { max-height: 70%; }
+/* 261117：默认更高的 Sheet 变体（记录面板等长表单用）；配合 resizable 头部拖拽可再自主调高。 */
+.mb-sheet--tall { height: 72dvh; }
+
+/* ── ActionSheet（破坏性确认 / 底部动作列表）─────────────────────────── */
+.mb-actionsheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--mobile-z-sheet);
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 8px 8px calc(8px + var(--mobile-bottom-safe-area));
+  background: var(--lake-bg-window);
+  border-radius: var(--mb-radius-sheet) var(--mb-radius-sheet) 0 0;
+  box-shadow: var(--mb-shadow-float);
+  transform: translateY(100%); transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mb-actionsheet.is-open { transform: translateY(0); }
+.mb-actionsheet__group { display: flex; flex-direction: column; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel); overflow: hidden; }
+.mb-actionsheet__title { padding: var(--lake-space-lg) var(--mb-page-pad) var(--lake-space-sm); text-align: center; color: var(--lake-text-1); font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-semibold); }
+.mb-actionsheet__message { padding: 0 var(--mb-page-pad) var(--lake-space-lg); text-align: center; color: var(--lake-text-2); font-size: var(--lake-font-size-small); line-height: var(--lake-line-height-normal); }
+.mb-actionsheet__item {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  min-height: var(--mb-ctl-h-lg); padding: 0 var(--mb-page-pad);
+  border: 0; border-top: .5px solid var(--lake-border-2); background: transparent;
+  color: var(--lake-accent-text); font-family: inherit; font-size: var(--lake-font-size-body);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-actionsheet__group > .mb-actionsheet__item:first-child { border-top: 0; }
+.mb-actionsheet__item:active { background: var(--lake-bg-press); }
+.mb-actionsheet__item--danger { color: var(--lake-status-error); font-weight: var(--lake-font-weight-medium); }
+.mb-actionsheet__cancel {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: var(--mb-ctl-h-lg);
+  border: 0; border-radius: var(--mb-radius-card); background: var(--lake-bg-panel);
+  color: var(--lake-text-1); font-family: inherit; font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-medium);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-actionsheet__cancel:active { background: var(--lake-bg-press); }
+
+/* ── 提示条（Toast；自有胶囊，与桌面 .ln-toast 无关）────────────────── */
+.mb-toast-host {
+  position: fixed; left: var(--mb-page-pad); right: var(--mb-page-pad);
+  top: calc(var(--mb-page-pad) + var(--mobile-top-safe-area)); z-index: var(--mobile-z-snackbar);
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none;
+}
+.mb-toast {
+  pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  max-width: min(420px, 100%); padding: 12px 14px;
+  border-radius: var(--mb-radius-card);
+  background: var(--lake-bg-panel); color: var(--lake-text-1);
+  box-shadow: var(--mb-shadow-float); font-size: var(--lake-font-size-small);
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out), opacity var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mb-toast.is-hide { transform: translateX(calc(100% + 16px)); opacity: 0; }
+.mb-toast--error::before {
+  content: ""; flex: 0 0 auto; width: 6px; height: 6px; border-radius: var(--lake-radius-pill);
+  background: var(--lake-status-error);
+}
+/* 261208 用户报障（长同步文案）：叉号被挤到第二行左侧。根因 = 文本 flex-basis 是 auto（= max-content），
+   长文案的假想主轴尺寸超过一行 ⇒ 自己独占第一行、关闭钮被 wrap 到下一行。basis 取 0 后文本只吃剩余宽度、
+   关闭钮恒在右上（与「信息多长都保持在最右侧」口径一致）；明细行仍是 flex:1 0 100% 独占第二行。 */
+.mb-toast__text { flex: 1 1 0; min-width: 0; }
+/* 261205 A 方案（用户点单）：摘要气泡悬停/长按展开明细 —— 明细独占第二行（flex-wrap 全宽），默认隐藏。 */
+.mb-toast__detail { flex: 1 0 100%; display: none; margin-top: 6px; padding-top: 6px; border-top: 0.5px solid var(--lake-border-1); color: var(--lake-text-2); font-size: var(--lake-font-size-tiny); line-height: 1.55; white-space: pre-line; }
+.mb-toast:hover .mb-toast__detail, .mb-toast.is-detail .mb-toast__detail { display: block; }
+.mb-toast__close { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: var(--mb-radius-sm); background: transparent; color: var(--lake-text-3); cursor: pointer; }
+
+/* 减弱动效：与 mobile.css 的 reduced-motion 块同口径（新增浮层也必须在名单里） */
+@media (prefers-reduced-motion: reduce) {
+  .mb-scrim, .mb-sheet, .mb-actionsheet, .mb-toast { transition: none; }
+}
+
+/* ── 菜单式 Sheet（下钻菜单；原 .mobile-menu*）─────────────────────────
+ * 形态：贴底 56dvh + 顶部 grabber 头 + 子菜单整屏横向平移（对齐思源移动端 menu--sheet 口径）。
+ * 与 mb-sheet 的区别是「有层级、可下钻」，不是同一交互语义 ⇒ 单独一件，但共用 mb-scrim 与层序令牌。 */
+.mb-menusheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--mobile-z-menu);
+  height: 56dvh; max-height: 90dvh; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--mb-radius-sheet) var(--mb-radius-sheet) 0 0;
+  background: var(--lake-bg-panel); color: var(--lake-text-1);
+  box-shadow: var(--mb-shadow-float);
+  transform: translateY(100%); transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mb-menusheet.is-open { transform: translateY(0); }
+/* 下钻标题与菜单项同一条左缘：图标 20 在 --mb-page-pad、标签在 16+20+12=48
+ * （与 .mb-menusheet__item 的间距同档，261029 实测 item 图标 16 / 标签 46 ⇒ 10 不是档位）。 */
+.mb-menusheet__title {
+  position: relative; flex: 0 0 auto; display: flex; align-items: center; gap: var(--lake-space-lg);
+  min-height: var(--mb-list-item-h); padding: 4px var(--mb-page-pad); border-bottom: .5px solid var(--lake-border-2);
+  font-size: var(--lake-font-size-body); font-weight: var(--lake-font-weight-semibold);
+}
+.mb-menusheet__title--root { min-height: 10px; border-bottom: 0; }
+.mb-menusheet__title::before {
+  content: ""; position: absolute; top: 6px; left: calc(50% - 16px); width: 32px; height: 4px;
+  border-radius: var(--lake-radius-hairline); background: var(--lake-text-3); opacity: .45;
+}
+/* 261030 贴底修复：根层与子菜单共用这个列表容器 ⇒ 底部让开安全区（手势条/圆角色带），
+ * 否则最后一项压在系统手势条下面（此前 8px 0 没有 safe-area）。 */
+.mb-menusheet__items { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 8px 0 calc(8px + var(--mobile-bottom-safe-area)); scrollbar-width: none; }
+.mb-menusheet__items::-webkit-scrollbar { display: none; }
+.mb-menusheet__item {
+  position: relative; display: flex; align-items: center; gap: var(--lake-space-lg); width: 100%;
+  min-height: var(--mb-ctl-h-lg); padding: 0 var(--mb-page-pad);
+  border: 0; background: transparent; color: var(--lake-text-1); font-family: inherit;
+  font-size: var(--lake-font-size-body); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-menusheet__item:active { background: var(--lake-bg-press); }
+.mb-menusheet__item:disabled { color: var(--lake-text-4); }
+.mb-menusheet__item.is-danger, .mb-menusheet__item.is-danger .mb-menusheet__icon { color: var(--lake-status-error); }
+.mb-menusheet__icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 20px; color: var(--lake-text-3); }
+.mb-menusheet__icon > svg { display: block; }
+.mb-menusheet__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-menusheet__submenu {
+  position: fixed; top: 0; left: 100vw; width: 100vw; bottom: 0; z-index: var(--mobile-z-menu);
+  /* 261119 F-G：整屏子菜单 = topChrome overlay 表面（data-mb-topbar/data-edge 见 MobileSheetMenu），
+     顶部安全区在此消费一次（此前 top:0 直贴状态栏，下钻菜单启用即压系统时钟）。 */
+  padding-top: var(--mb-chrome-inset-top);
+  background: var(--lake-bg-panel); overflow-y: auto; overscroll-behavior: contain;
+  transition: transform var(--mobile-duration-panel) var(--mobile-ease-out);
+}
+.mb-menusheet__item.is-show > .mb-menusheet__submenu { transform: translateX(-100vw); }
+
+/* ── 新建面板（261014）：首页「＋」短按后的两组格子 ────────────────────────────
+   形态照语雀 App（组标题 + 图标格子），**取值走移动端自身令牌**：只用一个强调色（用户 261012 定），
+   不给每个格子配品牌色。表面仍用 .mb-sheet（浮层唯一来源），不新造弹层。
+   内容 = 空白小记 / 拍摄 / 图片 / 待办 + 空白文档 / 知识库（**无模板、无 OCR**，见 CreateSheet.tsx）。 */
+.mb-sheet--create { padding: var(--mb-page-pad) 0 calc(16px + var(--mobile-bottom-safe-area)); background: var(--lake-bg-panel); }
+.mb-create + .mb-create { margin-top: 20px; }
+.mb-create__title {
+  margin: 0 0 6px; padding: 0 var(--mb-page-pad);
+  font-size: var(--lake-font-size-body); line-height: var(--lake-line-height-tight);
+  font-weight: 600; color: var(--lake-text-1);
+}
+.mb-create__grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.mb-create__tile {
+  appearance: none; border: 0; background: transparent;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 8px 4px; min-height: var(--mb-tap-min);
+  color: var(--lake-text-2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.mb-create__icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; border-radius: var(--mb-radius-card);
+  background: var(--lake-bg-block); color: var(--lake-text-1);
+}
+.mb-create__tile:active .mb-create__icon { background: var(--lake-bg-press); }
+.mb-create__label { font-size: var(--lake-font-size-tiny); line-height: 1; }
+/* 261108：菜单/动作面板按压反馈收回原语文件。 */
+.mb-menusheet__item:active, .mb-actionsheet__item:active, .mb-actionsheet__cancel:active { transform: scale(.98); }
+
+/* 261110：下滑关闭的拖动态（禁过渡保跟手）与减少动效兜底。 */
+.mb-sheet.is-dragging { transition: none; }
+@media (prefers-reduced-motion: reduce) { .mb-sheet { transition: none; } }
+
+
+/* ── 261120 文档引用 Sheet（用户点单：移动端「＋ → 文档引用」）────────────────
+ * 弹层/行/输入全部复用既有原语（.mb-sheet / .mb-row / .mb-input）⇒ 这里只补 Sheet 内的两处间距/对齐。 */
+.mb-note-ref__search { margin-bottom: var(--lake-space-md); }
+.mb-note-ref__list .mb-row__title { flex: 1 1 auto; }

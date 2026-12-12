@@ -1,0 +1,102 @@
+.workspace { position: relative; grid-template-rows: minmax(0, 1fr); }
+/* 本元素同时带 `.statusbar`（b3 骨架）与 `.document-statusbar`（本文件）两个**别名类**。
+ * border / background / box-shadow 的真来源是 styles.css:583-584 与 b3/layout.css 里那几条带 的 `.statusbar` 规则，
+ * 在这里再写就是死声明（260916 已删）；要改状态栏外观请改那两处。 */
+.document-statusbar {  grid-row: 1;
+  grid-column: 1 / -1;
+  position: absolute;
+  z-index: var(--lake-z-statusbar);
+  top: auto;
+  bottom: 8px;
+  /* 单行排布用 flex（不是 grid）：无提示文案时 message 是 display:none，
+     grid 的**显式第二条轨道 + gap 仍会占位** ⇒ 右侧多出 10px 死白（实测内距 20 / 9）。
+     flex 下 display:none 的子项不生成盒子、gap 也不参与 ⇒ 两侧内距都回到 9px。 */
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  pointer-events: none;
+   /* 10px 在 macOS 上已经低于可读下限（状态栏是可读信息，不是装饰） */
+  font-variant-numeric: tabular-nums;
+}
+.document-statusbar-stats,
+.document-statusbar-state { min-width: 0; display: flex; align-items: center; }
+/* 状态栏仅展示、不加任何点击交互；但允许选中复制文字（容器仍穿透，不挡编辑器点击） */
+.document-statusbar-stats,
+.document-statusbar-state { pointer-events: auto; -webkit-user-select: text; user-select: text; }
+.document-statusbar-stats {white-space: nowrap;}
+.document-statusbar-state {justify-content: flex-end; white-space: nowrap;}
+.document-statusbar-status-icon { display: inline-flex; align-items: center; gap: 4px; }
+
+.document-statusbar-state.synced-history {  padding: 2px 7px;
+  border-radius: var(--lake-radius-pill);
+}
+.document-notice-toast {  position: absolute;
+  z-index: var(--lake-z-statusbar-popover);
+  right: 50%;
+  bottom: 42px;
+  display: inline-flex;
+  max-width: min(560px, calc(100% - 32px));
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 5px 8px 5px 11px;
+  transform: translateX(50%);
+  /* 261112 task-105：提示条**不再拦截点击** —— 非知识库空间里它可能悬浮在可交互区域（AI composer /
+   * 小记面板）上方，2.2s/8s 内挡住用户点击不可接受；仅动作按钮例外（chrome.css 里改为 auto）。 */
+  pointer-events: none;
+}
+.document-notice-toast > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.document-notice-toast button {  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+}
+/* Compact by default; transient left-side messages expand the pill up to a safe cap. */
+.document-statusbar {
+  /* 大纲固定态会占住编辑区右缘（--lake-outline-inset）：状态栏随之左让，别被压在大纲底下。 */
+  right: calc(12px + var(--lake-outline-inset, 0px));
+  left: auto;
+  width: max-content;
+  max-width: min(720px, calc(100% - 24px));
+  /* 无提示文案时宽度由内容决定即可（原先 190 的下限在 flex 下会把内容推到左缘、右侧再留 4.5px 死白）。 */
+  min-width: 0;
+  gap: 10px;
+}
+/* 画板：与内核的浮岛共用画板自己的 20px 右栅格（缩放岛/主题岛都在 right:20px）；
+ * 主题岛已被抬到状态栏上方（见 features/board/boardEditor.css）⇒ 两者右缘对齐成一列，不参差。 */
+.document-statusbar[data-doc-kind="board"] {
+  right: calc(20px + var(--lake-outline-inset, 0px));
+}
+.document-statusbar-message {  display: none;
+  min-width: 0;
+  max-width: min(360px, 42vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* 锁定标识：显示锁状态；**只有这一枚胶囊可点**（点开解锁浮层，260930 用户）。
+   「表格」「同步状态」仍是纯展示（可选中文字、无任何动作）——状态栏容器仍 pointer-events:none。 */
+.document-statusbar-lock {  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* 可点的锁胶囊 = ln-btn--ghost + compact（261110 第二批上收到按钮梯队）；
+   注意状态栏容器 pointer-events:none，只有这一枚按钮要重新打开命中（仍在组件上用 ln-btn 之外的布局保证）。 */
+button.document-statusbar-lock { pointer-events: auto; }
+
+/* 解锁浮层内容（表面仍是 Overlay 的 .ln-popover，单一来源） */
+.document-lock-popover { display: grid; gap: 8px; padding: 10px 12px; font-size: var(--lake-font-size-small); }
+.document-lock-popover > span { color: var(--lake-text-3); }
+.document-statusbar.has-message .document-statusbar-message { display: block; }
+.document-statusbar-fixed { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.document-statusbar-stats { flex: 0 0 auto; }
+.document-statusbar-state { flex: 0 0 auto; }

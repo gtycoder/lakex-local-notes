@@ -1,0 +1,143 @@
+/* 桌面编辑态浮动工具栏（选区气泡）：文字选区 / 图片选中 / 视频选中三种形态。
+ * 定位由 SelectionToolbar 内联写 left/top（动态坐标，无法用静态类表达）；
+ * 其余全部走 --lake-* 令牌（overlay 层，见 styles/index.css 的导入）。 */
+.selection-toolbar {
+  /* 挂在编辑区滚动内容（.ne-editor-wrap）里，用**内容坐标**绝对定位 ⇒ 随正文一起滚、被滚动容器裁切。 */
+  position: absolute;
+  z-index: var(--lake-z-dropdown);
+  display: flex;
+  align-items: center;
+  /* 浮动栏专属紧凑口径（260924 续）：条目多、要横向压短。固定栏整宽、条目 8px 间距，
+     浮栏不跟随——gap 收到 0（按钮自带 hover/checked 底色与圆角，相邻即成段控件）、
+     内距 6→4、分隔线外边距 4→2。合计 522px → 466px（-56px）。 */
+  gap: 0;
+  padding: 4px 4px;
+  border: 1px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-panel);
+  box-shadow: var(--lake-shadow-popover);
+  color: var(--lake-text-1);
+}
+.selection-toolbar__sep { width: 1px; height: 18px; margin: 0 2px; background: var(--lake-border-2); }
+/* 图片形态：外壳只做定位/浮层；观感（面/边/影/内距/圆角）全部交给内层内核 `.ne-card-toolbar`
+   —— 与云端图片工具栏同构，样式来自 vendored lakex-doc.css（非我们自造）。 */
+.selection-toolbar:is([data-kind="image"], [data-kind="video"]) { padding: 0; border: 0; background: transparent; box-shadow: none; }
+/* 内核原子件外层包裹：display:contents 不生成盒子，只为承接点击冒泡（内核按钮 onClick 透传无承诺）。 */
+.selection-toolbar__kbtn { display: contents; }
+/* hover 说明（名称 + 快捷键，短）：**真实 DOM 浮层**（组件 portal 到 body，position:fixed）。
+   不用伪元素 —— 内核运行时规则会让按钮 ::before display:none（实测不画）；portal 不受容器裁剪影响。
+   样式沿用壳层 tooltip 令牌与形制（chrome/misc.css）。 */
+.selection-toolbar__tip {
+  position: fixed;
+  z-index: var(--lake-z-tooltip);
+  width: max-content;
+  max-width: 240px;
+  padding: 5px 8px;
+  border: 1px solid var(--lake-border-strong);
+  border-radius: 6px;
+  color: var(--lake-tooltip-fg);
+  background: var(--lake-tooltip-bg);
+  box-shadow: var(--lake-shadow-card);
+  font-size: var(--lake-font-size-micro);
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.selection-toolbar__tip.is-above { transform: translate(-50%, -100%); }
+.selection-toolbar__colorbtn { display: inline-flex; align-items: center; }
+/* 内核「工具条图标色」规则同样只作用于 .ne-ui-toolbar，浮栏按同一语义取令牌。 */
+.selection-toolbar .ne-ui-t-button { color: var(--lake-text-2); }
+/* 内核颜色分裂按钮的尺寸规则只写在 .ne-ui-toolbar 作用域内，浮栏按同值补齐（25+16 与固定栏一致）。 */
+.selection-toolbar__colorbtn .ne-ui-toolbar-color-show-button { width: 25px; height: 26px; padding: 0; }
+.selection-toolbar__colorbtn .ne-ui-toolbar-color-dropdown-button { width: 16px; height: 25px; padding: 0; }
+/* 「格式」父入口（260930）：当前格式图标 + 与文字色/背景色同款的内核下拉箭头。
+   箭头本身是内核 16×16 背景图（.ne-ui-toolbar-color-dropdown-arrow，本地 public/vendor 已镜像）；
+   浮栏不在 .ne-ui-toolbar 作用域内、吃不到内核尺寸规则 ⇒ 与颜色 split 按钮同一姿势自写几何。
+   `width: auto` 必须有：内核把工具条按钮定死 26px，不放开的话「图标 + 箭头」里的箭头会被挤成 0 宽。 */
+.selection-toolbar .selection-toolbar__fmtbtn { width: auto; min-width: 0; height: 26px; padding: 0 4px; gap: 4px; }
+/* 父入口菜单项：图标 + 常规字号标签（内核 .ne-ui-item-content 是 16px/700 的「段落样式」预览字形，这里不适用） */
+.selection-toolbar__mi-label { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-size: var(--lake-font-size-small); font-weight: 400; }
+.selection-toolbar__mi-icon { display: inline-flex; color: var(--lake-text-3); }
+/* 段落样式/字号：按钮几何直接复用内核 .ne-ui-toolbar-button（26×26 / padding:0，单一起源，不另写尺寸），
+   这里只覆盖内核为「文字 ▾ 下拉」写的那两处：
+   ① 内核 .ne-ui-toolbar-select-value 固定 width:40px 是给箭头预留的 → 按内容收缩，避免标签与字号间距过大；
+   ② 字号/颜色：T 17px（= B 图标 ink 12.6px）、H1–H6 与字号数值 15px、颜色对齐 B（--lake-text-2）。
+   （内核类定义在 legacy 层，此处 overlay 层覆盖即可，无需 !important。） */
+.selection-toolbar .ne-ui-toolbar-select-value { width: auto; font-size: var(--lake-font-size-bodyLg); color: var(--lake-text-2); }
+/* 字号数值收小到 15px（26px 按钮里 17px 偏大）；标题已改用图标，不再有 heading 字形。 */
+.selection-toolbar .ne-ui-toolbar-fontsize .ne-ui-toolbar-select-value { font-size: var(--lake-font-size-bodyLg); }
+/* 子菜单（段落样式/字号/图片对齐·样式·批量）：**不再自造弹层样式** —— 直接复用内核固定栏弹层的
+   .ant-dropdown-menu + .ne-ui-select-menu/.ne-ui-select-item 规则（同一套类名 ⇒ 表面/圆角/阴影/
+   选中色/快捷键色/字号预览全与固定栏一致，单一起源）。这里只留定位（浮层用）。
+   `width: max-content`（260924 点验修）：弹层是**固定浮栏内的绝对定位**，width:auto 会对
+   「栏宽 − 触发项偏移」做 shrink-to-fit ⇒ 触发项越靠右可用宽度越小、条目文字被压成多行。
+   按内容取宽即可一行放下；越界由组件用 placePopoverPosition 的「翻上方 + 夹进视口」兜住。 */
+/* 浮层一律 position:fixed + **组件实测坐标**（left/top 由 placePopoverPosition / placePopoverBeside 给：
+   下方优先 → 放不下翻上方 → 夹进视口；二级菜单贴右侧放不下翻左侧）。
+   不再用先前「只夹横向、还夹在浮栏宽度内」的自造逻辑 —— 那套贴窗口边照样被裁（用户 260930 第 3 条）。 */
+.selection-toolbar__kmenu { position: fixed; z-index: 1; width: max-content; }
+/* 二级菜单（「标题1–6」）抬一层：它会压在主菜单边缘上（.ne-ui-select-item 自带 position:relative）。 */
+.selection-toolbar__kmenu--sub { z-index: 2; }
+/* 菜单紧凑化（用户 260930：太长）：行高 38 → 26、分隔线上下留白 4 → 2（内核数值是未分层样式，本层可压）。 */
+.selection-toolbar__kmenu .ne-ui-select-item { padding-top: 0; padding-bottom: 0; line-height: 26px; }
+.selection-toolbar__kmenu .ant-dropdown-menu-item-divider { margin: 2px 0; }
+.selection-toolbar__mi-arrow { display: inline-flex; flex: none; color: var(--lake-text-3); }
+/* AI 交互期间的「原选区」自绘高亮：宿主在滚动容器 .ne-editor-wrap 里、span 用**内容坐标**
+   ⇒ 随正文一起滚、被滚动容器裁切（不画到顶栏）。几何口径（撑到行高 + 按行合并成一个）在
+   SelectionToolbar 的 lineBoxRects()，单一来源、有单测 —— 浏览器自定义高亮只画字形盒、
+   撑不到行盒高度，复刻不了原生观感，所以这里自己画。
+   multiply 让这层等效于原生选区背景（原生画在文字底下）：白底得同一色值、黑字仍纯黑 ⇒ 逐像素一致。
+   颜色用内核选区同一令牌 --lake-select-bg（= --lakex-editor-selection）。 */
+.selection-toolbar__aisel { position: absolute; inset: 0; z-index: var(--lake-z-dropdown); pointer-events: none; mix-blend-mode: multiply; }
+.selection-toolbar__aisel > span { position: absolute; background: var(--lake-select-bg); }
+/* 图片浮栏的「非菜单」弹窗（宽高 / 链接 / 边距）：白卡 + 内距，令牌化；定位同 __kmenu（贴触发项、越界左移）。
+   `width: max-content` 同 __kmenu：否则「为图片添加上/下边距」会被压成多行（260924 点验修）。 */
+.selection-toolbar__cardpop {
+  position: fixed;
+  z-index: 1;
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-raised);
+  box-shadow: var(--lake-shadow-popover);
+}
+.selection-toolbar__inputrow { display: flex; align-items: center; gap: 8px; }
+.selection-toolbar__inputrow .ne-card-toolbar-input { width: 96px; height: 30px; padding: 0 8px; border: 1px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); background: var(--lake-bg-canvas); color: var(--lake-text-1); font: inherit; font-size: var(--lake-font-size-small); }
+.selection-toolbar__urlinput { width: 260px; height: 30px; padding: 0 8px; border: 1px solid var(--lake-border-2); border-radius: var(--lake-radius-sm); background: var(--lake-bg-canvas); color: var(--lake-text-1); font: inherit; font-size: var(--lake-font-size-small); }
+.selection-toolbar__urlinput:focus { outline: none; border-color: var(--lake-accent); }
+/* 261115 A10：色板此前是纯 mouse-only（span + onClick）⇒ 键盘聚焦必须有可见环。 */
+.lake-colorboard-group-item:focus-visible,
+.lake-colorboard-default:focus-visible { outline: 2px solid var(--lake-accent); outline-offset: 1px; }
+.selection-toolbar__checkrow { display: flex; align-items: center; gap: 8px; font-size: var(--lake-font-size-small); color: var(--lake-text-1); cursor: pointer; }
+.selection-toolbar__switchrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; font-size: var(--lake-font-size-small); color: var(--lake-text-1); }
+.selection-toolbar__scale { align-self: flex-start; }
+/* 视频「宽度」弹层（261119 第三轮点单）= 图片「宽高」弹层的宽度单列变体：零专属 CSS ——
+   表面/输入行/预设档条全部走上表 __cardpop / __inputrow 与 kit 的 .ln-segment 共享规则
+   （DOM 组件级单一来源 = MediaSizePop，imgsize 宽+高两列 / videosize 宽单列）。 */
+/* 链接编辑弹层：只负责浮层定位；表面（背景/边框/阴影/圆角/内距/宽度）全部由内核
+   .ne-link-editor 提供 ⇒ 与固定栏链接弹窗一致，不再自造。 */
+.selection-toolbar__popover {
+  position: fixed;
+  z-index: 1;
+}
+.selection-toolbar__colorpop {
+  position: fixed;
+  z-index: 1;
+  width: max-content;
+  padding: 4px 0;
+  border: 1px solid var(--lake-border-2);
+  border-radius: var(--lake-radius-md);
+  background: var(--lake-bg-raised);
+  box-shadow: var(--lake-shadow-popover);
+}
+.selection-toolbar__colorboard-label { margin-left: 8px; font-size: var(--lake-font-size-small); color: var(--lake-text-1); }
+.selection-toolbar__nativecolor { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
+.selection-toolbar__colorpop .lake-more-color-container { position: relative; }
+.selection-toolbar__more-arrow { position: absolute; right: 12px; width: 16px; height: 16px; }
+.selection-toolbar__more-arrow .ne-icon-symbol { width: 16px; height: 16px; }

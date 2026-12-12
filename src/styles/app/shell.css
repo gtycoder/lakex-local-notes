@@ -1,0 +1,890 @@
+/* 基础层 · 应用外壳（活动栏 / 目录栏与目录树 / 工作区与文档面板骨架）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+.app-shell { display: grid; height: 100%; }
+
+/* 侧栏：只留"结构"（flex 列）；配色/定位/内边距/栅格列都由共用作用域与 b3 层负责。
+ * （原 `grid-template-columns: 260px 1fr`、`background: #f4f5f7`、`border-right`、
+ *   `padding-top`、`z-index` 等早已被后面的规则整条盖住，实测计算值无变化后删除。） */
+.sidebar { display: flex; flex-direction: column; }
+
+.create-menu-wrap { position: relative; }
+
+/* ＋ 快捷创建：与行内 ⋯ 同一套着重色（hover/展开时 accent） */
+.create-btn:hover, .create-btn.is-active { background: var(--lake-accent-tint); color: var(--lake-accent-text); }
+
+.create-menu { display: flex; position: absolute; top: 36px; right: 0; flex-direction: column; width: 150px; max-width: calc(100vw - 16px); transform-origin: top right; transition: transform var(--lake-motion-fast) var(--lake-ease-standard), opacity var(--lake-motion-fast) var(--lake-ease-standard); }
+
+.create-menu > button { grid-template-columns: 20px minmax(0, 1fr); width: 100%; }
+
+.create-menu > button > span { display: flex; flex-direction: column; min-width: 0; }
+
+.create-menu strong { font-size: var(--lake-font-size-tiny); font-weight: 600; }
+
+.create-menu small { margin-top: 1px; overflow: hidden; color: var(--lake-text-4); font-size: var(--lake-font-size-nano); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 261006：左侧外边距并入本处（原 Sidebar 另给 inline marginLeft:8）——值收单一来源。 */
+
+
+.note-list {flex: 1; min-height: 0;}
+
+.note-row {display: grid; align-items: center; width: 100%; text-align: left;}
+
+/* P5-e：原 `.note-row:hover { background: #e9ebee }` 与 `.note-row.active { background: #eff0f0 }`
+ * 两条**颜色字面量**已删 —— 行态（hover = --lake-bg-hover / 选中 = --lake-accent-tint）单一来源
+ * = src/styles/chrome.css（shell 层）。 */
+
+.note-row-copy { min-width: 0; }
+
+/* 标题恒为单行、超出列宽直接裁切——不打省略号（用户 260914：不要用 … 缩短标题）；hover ⋯ 出现时同样只是让位裁切 */
+.note-row-copy strong {display: block;}
+
+.tree-list { padding-bottom: 4px; }
+
+.tree-row { grid-template-columns: 16px 22px minmax(0, 1fr) auto auto; gap: 4px; }
+
+/* 行内动作（⋯ = 右键菜单，＋ = 新建子文档，对齐思源 more-root/new）：
+   默认 display:none 不占宽度；hover/键盘聚焦时才出现并挤出位置（选中态不常驻，用户 260914）。
+   标题恒单行、列宽处直接裁切不打省略号（见 .note-row-copy strong）。 */
+.tree-row-actions {align-items: center; justify-content: flex-end; background: inherit;}
+
+/* 目录行内动作钮的 22px 约束见 shell 层的 chrome.css（本文件在 legacy 层，压不过 kit）。 */
+
+/* 261112 Q1：`.tree-row-actions:has(:focus-visible)` 的 display 已被 chrome 层（flex）压死 ⇒ 只留 hover 那条。 */
+.tree-row:hover .tree-row-actions { display: inline-flex; }
+
+.tree-row { cursor: pointer; user-select: none; touch-action: pan-y; }
+
+/* 树行是 `div[tabindex="0"]`，**不落在** tokens.css 的焦点规范里
+   （`:where(button, input, textarea, select, [role="button"])`）⇒ 键盘聚焦时浏览器画的是
+   **它自己的默认环**（`outline: auto`，颜色随系统高亮色走、与我们的主题无关；实测本机为 1px auto）。
+   口径与 261008 收编内核 div[tabindex] 焦点环一致：就地补令牌环，**贴合行内边缘用负 offset**（261009 B1 实测）。 */
+.tree-row:focus-visible { outline: var(--lake-focus-ring-width) solid var(--lake-accent); outline-offset: -2px; }
+
+.tree-row.dragging { cursor: grabbing; }
+
+.tree-chevron:not(:disabled):hover { background: var(--lake-select-bg); color: var(--lake-accent-text); }
+
+/* 与行内操作按钮同一套 hover 着重；开合瞬时（261208 起不再做高度动画，原因见 TreeRow.tsx 文件头）。 */
+.tree-chevron.open { transform: rotate(90deg); }
+
+.tree-children { margin-left: 16px; border-left: 0.5px solid var(--lake-hairline-soft); }
+
+.workspace { display: grid; min-width: 0; min-height: 0; }
+
+.document-pane { min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+
+.document-pane .lake-editor-mount .ne-ui { position: sticky; z-index: var(--lake-z-editor-sticky); background: var(--lakex-editor-background); }
+
+.document-pane .lake-editor-mount .ne-inner-overlay-container {
+  /* Raise above the sticky .ne-ui toolbar (z-index: 20) so table card toolbars can receive hover. */
+  z-index: 100;
+}
+
+/* Eliminate intermediate stacking contexts that Lake may create between
+   .lake-editor-mount and .ne-inner-overlay-container.  Lake often sets
+   position:relative + z-index:0 on editor wrappers, which traps
+   .ne-inner-overlay-container's z-index inside a child stacking context
+   and prevents it from competing with .ne-ui's z-index. */
+.document-pane .lake-editor-mount .ne-editor,
+.document-pane .lake-editor-mount .ne-editor-wrap,
+.document-pane .lake-editor-mount .ne-editor-body,
+.document-pane .lake-editor-mount .ne-engine,
+.document-pane .lake-editor-mount .ne-editor-outer-wrap-box,
+.document-pane .lake-editor-mount .ne-editor-wrap-box,
+.document-pane .lake-editor-mount .ne-editor-wrap-content {
+  z-index: auto;
+}
+
+.empty-workspace, .loading-screen { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; color: var(--lake-text-3); }
+/* 261120 用户点单「都统一白色」：启动那屏（BrandLaunchMark loading-screen）铺纯白，与 boot 窗/首帧同色不闪；
+   深色档走 --lake-bg-launch 的深色取值。 */
+.loading-screen { background: var(--lake-bg-launch, var(--lake-bg-window)); }
+
+.empty-workspace { gap: 6px; }
+
+.empty-workspace-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 8px; border-radius: var(--lake-radius-xl); color: var(--lake-accent-text); background: var(--lake-accent-tint); }
+
+.empty-workspace h2 { margin: 0; color: var(--lake-text-1); font-size: var(--lake-font-size-bodyLg); font-weight: 600; letter-spacing: -.01em; }
+
+.empty-workspace-hint { margin: 0 0 6px; color: var(--lake-text-3); font-size: var(--lake-font-size-small); }
+
+.create-menu { opacity: 1; transform: scale(1); }
+
+@starting-style { .create-menu { opacity: 0; transform: scale(0.96); } }
+
+/* 多标签模式下 .document-pane 不再是共享滚动容器（否则所有标签共用一条滚动进度） */
+.document-pane:has(> .multi-tab-editor) { overflow: hidden; }
+
+/* 「大纲增强」开启 → 两种状态都用应用自建大纲，隐藏原生大纲（编辑态 .ne-toc-sidebar /
+   锁定态阅读态 .ne-viewer-toc-sidebar）。原生侧栏始终创建（保证运行中切换开关即时生效），
+   这里只做 display 隐藏。 */
+.lake-editor-tab.native-toc-hidden .ne-toc-sidebar,
+.lake-editor-tab.native-toc-hidden .ne-viewer-toc-sidebar {
+  display: none;
+}
+
+/* Same width constraints that mobile already has (line 168),
+   but applied unconditionally so desktop also respects the container. */
+.document-pane .lake-editor-mount,
+.document-pane .lake-editor-mount .ne-editor,
+.document-pane .lake-editor-mount .ne-editor-wrap,
+.document-pane .lake-editor-mount .ne-editor-wrap-content,
+.document-pane .lake-editor-mount .ne-editor-outer-wrap-box,
+.document-pane .lake-editor-mount .ne-editor-wrap-box,
+.document-pane .lake-editor-mount .ne-editor-body,
+.document-pane .lake-editor-mount .ne-engine {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.document-pane .lake-editor-mount .ne-engine > * {
+  max-width: 100%;
+}
+
+/* ══ 壳层几何 · 共用作用域（260915 窄窗彻底统一 · 组 1：顶栏 ↔ 让位）══
+ * 这一对原先都写在下面的 `@media (min-width: 761px)` 里：视口一旦窄于 761px，
+ * 顶栏退回 sticky、工作区让位消失 —— 宽→窄拖动时顶栏与文档区同时跳变。
+ * 按 HANDOFF §2.39 的成对清单搬到共用作用域（块内顺序一字未改，只是去掉守卫），
+ * 窄窗块里对应的手抄副本同步删除。**改这里必须两组一起看，缺一就会把面包屑压到顶栏下。 */
+
+/* ══ app-shell 栅格多态 · 单一来源（261125 审计 S-07）══
+ * 五组 grid-template-columns 全部收拢在此：原先分散在本文件、app/misc.css、features/outline/outline.css
+ * 三处（同 legacy 层靠 import 顺序定胜负 ⇒ 改外壳几何要猜加载顺序）。取值 = 合并前现生效值，零视觉变化。
+ * ⚠️ **块内顺序即优先级**（同特异性后者胜，AGENTS §3#14）：quick/ai/focus（0,2,0）必须排在
+ * 窄窗两列与宽窗三列之前 —— 否则窄窗下小记/AI 写作/专注模式会被塞进 0 宽侧栏列（用户 260915 现场）。
+ * 宽窄两条 @media 互补（761 分界）不相交。chrome.css 的空间态栅格（trash/resources/tags/diary）
+ * 在 shell 层，层序压过本块全部规则，归属不变。护栏：geometrySources.test.ts「app-shell 栅格多态」。 */
+/* ① 小记空间：隐藏目录栏（.sidebar display:none 在下方小记工作台区），中间列收 0；
+ *    宽窄共用——原先只在 min-width:761px 里 ⇒ 窄窗小记面掉回 block 布局（跨断点 display/内边距跳一次）。 */
+.app-shell.quick-notes-active { grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr); }
+/* ② AI 写作空间（261109）：与小记同构 —— 隐藏目录栏，页面自己排两栏。 */
+.app-shell.ai-writing-active { grid-template-columns: var(--activity-rail-width) 0 minmax(0, 1fr); }
+/* ③ 专注模式（⌘⇧Enter）：宽窄共用——前两列都是 0，正文仍落在第 3 列。 */
+.app-shell.focus-mode { grid-template-columns: 0 0 minmax(0, 1fr); }
+/* ④ 窄窗（原 app/misc.css）：**只有两列**——左轨 + 正文（正文保底 148px，对齐思源 .layout__center）；
+ *    对**所有**侧栏模式统一（用户 260915 定稿：窄窗下目录栏/大纲一律悬浮，不允许固定列）。
+ *    本条对 ①②③ 的同特异性胜出是**有意的**：小记/AI/专注在窄窗同样走「轨 + 正文」两列。 */
+@media (max-width: 760px) {
+  .app-shell,
+  .app-shell.sidebar-docked,
+  .app-shell.sidebar-floating,
+  .app-shell.sidebar-collapsed,
+  .app-shell.quick-notes-active {
+    grid-template-columns: var(--activity-rail-width, 38px) minmax(148px, 1fr);
+  }
+}
+/* ⑤ 宽窗（原 features/outline/outline.css）：「轨 | 目录 | 正文」三列——大纲 260922 起搬进
+ *    .document-pane 内部、不占列（固定态用 pane 的 padding-right 推正文，收起/悬停态悬浮）。 */
+@media (min-width: 761px) {
+  .app-shell,
+  .app-shell.sidebar-floating,
+  .app-shell.sidebar-collapsed {
+    grid-template-columns:
+      var(--activity-rail-width) var(--sidebar-grid-w, var(--sidebar-width)) minmax(0, 1fr);
+  }
+}
+
+.workspace {
+  grid-column: 3;
+  grid-row: 1;
+  /* 底部不留缝（原 4px）：正文卡底部两角是直角、本就该齐壳底；留 4px 会在窗口最底露一条 shell 灰条。
+     顶部那 4px 是有意的（固定 .tab-bar 与卡片的拼接缝），保留。 */
+  margin: calc(var(--topbar-height) + 4px) 0 0 0;
+  overflow: hidden;
+}
+
+/* ── 左右活动轨（260915 窄窗彻底统一 · 组 2：轨几何 ↔ 轨按钮）──
+ * A/B 成对搬运：轨的 flex 布局/居中/内边距与按钮尺寸是一对，缺一按钮就会左移 2px（实测 5→3）。 */
+.activity-rail {
+  display: flex;
+  position: relative;
+  z-index: var(--lake-z-activity-rail);
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  min-width: var(--activity-rail-width);
+  padding: 0 3px 6px;
+}
+
+/* ── 侧栏卡片几何（260915 窄窗彻底统一 · 组 6：侧栏壳层）── */
+.sidebar {
+  position: relative;
+  z-index: var(--lake-z-sidebar);
+  grid-column: 2;
+  grid-row: 1;
+  width: var(--sidebar-width);
+  align-self: end;
+  transition: opacity var(--lake-motion-panel) var(--lake-ease-standard), transform var(--lake-motion-panel) var(--lake-ease-standard);
+}
+
+.app-shell.sidebar-resizing .sidebar { transition: none; }
+
+.sidebar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: var(--topbar-height);
+}
+
+/* 目录栏固定视口：容器不滚动，只有 .note-list 是垂直滚动层 */
+.sidebar.sidebar-docked,
+.sidebar.sidebar-floating {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sidebar.sidebar-docked {
+  /* 261017 修复（HANDOFF「已知候选」第一条落地）：height:100% 取的是**网格容器**高度，
+     而侧栏在第 2 行（顶栏下）且还有上下 margin ⇒ 比可用高度高 38px，底部被窗口裁掉；
+     窗口变矮时 .note-list 最后几行滚到底也看不到。改用 stretch：高度 = 网格区 − margin。 */
+  height: auto;
+  width: auto;
+  margin-bottom: 0;
+  max-width: none;
+  align-self: stretch;
+}
+
+/* 收起态 = 悬停预览（本体固定、藏在左轨里）；浮动带尺寸统一由 styles/shell.css 出。 */
+.sidebar.sidebar-floating,
+.sidebar.sidebar-collapsed {
+  padding-top: 0;
+}
+
+.sidebar.sidebar-collapsed {
+  pointer-events: none;
+  transition-duration: var(--lake-motion-panel);
+}
+
+/* ── 壳层材质一览（260915 窄窗彻底统一）：壳是透明底，卡片才是白面 ──
+ * 原先是 `@media (min-width: 761px)` 里的规则 ⇒ 窄窗会掉回 `.workspace { background: var(--lake-bg-panel) }`，
+ * 顶栏/文档区跨断点时底色翻白（用户 260915 动图）。 */
+.workspace,
+.document-pane,
+.multi-tab-editor {
+  background: transparent;
+}
+
+/* ── 大纲栏的壳层材质：260923 已全部并回 features/outline/outline.css 单一来源 ──
+ * 原先这里（以及下方媒体查询里）有一组 `.outline-sidebar*` 材质规则，与 outline.css 同选择器互相压，
+ * 是"三栏三边框"时代的遗留。现在大纲的「面 / 边 / 影 / 圆角」只在 outline.css 里按状态定义一次，
+ * 本文件不再涉及大纲；壳层连续材质只作用于 .app-shell / .sidebar / 正文卡。 */
+/* 桌面壳层使用一块连续材质：不再把顶栏、知识库和正文画成三张卡片。
+ * （原先在 `@media (min-width: 761px)` 里 ⇒ 窄窗侧栏会掉回基础样式的 1px 右边框。） */
+/* 261112 Q1：`.sidebar.sidebar-floating` 的 border 已由 chrome 层（浮卡 0.5px + border-left:0）压死 ⇒ 从本组移除。
+ * 261125 S-02：`.sidebar.sidebar-docked` 的 border 同理移除（与 compat.css 平面版同值重复，那边是唯一来源）。 */
+.activity-rail,
+.sidebar {
+  border: 0;
+}
+
+/* App-owned menus and dialogs share the shell material; Lake popovers are not targeted. */
+.create-menu,
+.context-menu {
+  border-color: var(--lake-neutral-veil-1);
+}
+
+/* 261112 Q1：`.context-menu > button:hover` 的 background 已被 kit 层（--lake-bg-selected）压死 ⇒ 只留 create-menu。 */
+.create-menu > button:hover { background: var(--lake-neutral-veil-2); }
+
+/* ===== 工作区 keep-alive：小记/知识库两个视图常驻 DOM（display:contents 让子节点直接参与
+   .workspace 网格），切换工作区时用 display:none 隐藏而非卸载——避免重建全部 tab 的 Lake
+   编辑器（每个 setDocument 解析整篇文档）与目录树，切回笔记即点即显。 ===== */
+.workspace-view { display: contents; }
+
+.workspace-view--hidden { display: none; }
+
+.app-shell.quick-notes-active .sidebar { display: none; }
+
+/* ===== 小记工作台：独立于 Lake 编辑器，不覆盖任何 .ne-* / .lake-editor-* 选择器 ===== */
+/* 栅格列定义已收拢至上方「壳层几何」app-shell 栅格多态块（261125 S-07）。 */
+
+/* AI 写作空间（261109）：与小记同构 —— 隐藏目录栏，页面自己排两栏（栅格见壳层几何块 ②）。 */
+.app-shell.ai-writing-active .sidebar { display: none; }
+.app-shell.ai-writing-active .workspace { grid-template-rows: minmax(0, 1fr); }
+/* 提示条抬到 AI 写作的 composer dock 之上（261112 task-105）：dock 底距 12 + composer 最小高
+ * （输入 52 + 操作行 ≈ 39）≈ 103，单行文档 chip 再加 ≈ 30 ⇒ 取 136 = 40×2 + 32 + 24（全令牌）。
+ * 只调位置，不改提示条视觉；容器穿透点击见 document-status.css。 */
+.app-shell.ai-writing-active .document-notice-toast { bottom: calc(var(--lake-space-giant) * 2 + var(--lake-space-huge) + var(--lake-space-xxxl)); }
+
+/* ===== 目录/大纲面板层级：与常驻 activity rail 做明显区分 ===== */
+@media (min-width: 761px) {
+  /* 常驻 rail 保持更深的底色，固定目录作为浅色工作面板。 */
+  .sidebar.sidebar-docked {
+    width: auto;
+    align-self: stretch;
+  }
+  /* 中间正文与两侧面板统一内缩，三块区域顶/底对齐并拥有清晰圆角边界。 */
+  .document-pane:has(> .multi-tab-editor) {
+    height: 100%;
+  }
+}
+
+.tree-row-icon { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--lake-radius-sm); flex: none; }
+
+.tree-row-icon:hover { background: var(--lake-bg-hover); }
+
+/* 菜单类 */
+
+.trash-tree-children { margin-left: 18px; border-left: 0.5px solid var(--lake-border-2); padding-left: 6px; }
+
+@media (min-width: 761px) {
+  /* 壳层连续材质（.app-shell/.activity-rail/.sidebar）已搬到共用作用域 */
+  .sidebar.sidebar-docked {
+    /* 底边距为 0：高度由 stretch 扣掉上边距后正好到底，保持修复前「侧栏贴窗口底」的观感。 */
+    margin: calc(var(--topbar-height) + 4px) 4px 0 0;
+  }
+  /* .workspace / .document-pane / .multi-tab-editor 材质已搬到共用作用域 */
+  /* 大纲材质与它的搭档（面板白卡）已搬到共用作用域（见上方「大纲栏的壳层材质」） */
+  /* .statusbar 材质已搬到共用作用域 */
+
+  /* 小记页：活动轨保持透明，与壳层对角渐变一体。 */
+
+}
+
+/* ===== 2026-08-13 shell continuity pass =====
+ * The window chrome and the fixed rails share one painted surface.  The
+ * editor is intentionally the only opaque "room" opened from that surface.
+ * Keeping the base gradient on .app-shell (rather than repeating it on each
+ * column) prevents the top strip from breaking at the rail boundaries.
+ */
+/* 壳层定位与层叠上下文：宽窄共用（原先只在 @media (min-width: 761px) 里）。
+ * 壳层背景（对角氛围渐变 + 底色）单一来源见 b3/layout.css 的 .app-shell；
+ * 此处只保留定位与 isolation（层叠上下文），原 180deg 多层背景被其覆盖，已删。 */
+.app-shell {  isolation: isolate;
+}
+
+@media (min-width: 761px) {
+
+  /* P5（UI 重设计）：原
+   *   .activity-rail, .sidebar, .outline-sidebar__rail { border-color: rgba(31,35,41,.055) }
+   * 已删（既硬编码颜色、又用 压住新层）—— 活动轨描边单一来源 = src/styles/chrome.css。 */
+
+  .workspace,
+  .document-pane,
+  .document-pane:has(> .multi-tab-editor) {
+    background: transparent;
+  }
+
+  .document-pane,
+  .document-pane:has(> .multi-tab-editor) {
+    background: var(--lake-bg-canvas);
+  }
+
+  .app-shell.quick-notes-active .activity-rail {
+    background: transparent;
+  }
+
+  .app-shell.quick-notes-active .quick-notes-pane {
+    background: var(--lake-bg-window);
+  }
+}
+
+/* ===== 2026-08-13 floating panel surface correction =====
+ * The shell itself remains continuous, but an opened/floating directory or
+ * outline is a real work surface.  Do not let the shell transparency rule
+ * erase the white panel used by the floating variant.
+ * 261125 S-02（用户裁决 A 平面版）：docked 的面/边/影/圆角唯一来源 = compat.css 的 .sidebar.sidebar-docked
+ *（面板底 / border: 0 / 无影 / radius-md）；本文件原「卡片派」副本（0.5px 边 + radius-card + 双层阴影）已删。
+ * 261125 M-01：floating 的面/边/影/圆角 legacy 声明也已被 shell 层 chrome.css 的同名声明压死（shadowedDecls 实测；
+ * 取值还各写各的：radius-lg/双层影 vs chrome 的 radius-md/--lake-shadow-card）⇒ 整块删除，唯一来源 = chrome.css。 */
+
+/* ===== 2026-08-13 fixed library panel bottom alignment =====
+ * A docked directory occupies the full shell height, just like its activity
+ * rail and floating preview.  The previous calc(100% - topbar) stopped it
+ * above the window/status area and left a visible bottom gap. */
+/* （原 `@media (min-width: 761px) { .sidebar.sidebar-docked { height:100% … } }` 已搬到共用作用域） */
+/* ── 性能与过渡（Electron 43 / Chromium 150 新能力落地） ── */
+/* 树长列表：跳过视口外行的渲染（content-visibility） */
+.tree-row {
+  content-visibility: auto;
+  /* 视口外行的**占位高度必须等于真实行高**：真实 note 行 = 27px（内含上下各 2px 内距 ⇒ 内容盒 23）。
+     原来写 auto 28px（= 占位 32px）⇒ 滚动进入视口时 32 → 27 会有 5px 跳动（261111 用户报「目录栏跳动」的第二个来源）。 */
+  contain-intrinsic-size: auto 23px;
+}
+
+/* 工作空间菜单位于窗口级顶栏下方；打开时禁用侧栏的原生命中，
+ * 避免 macOS/Electron 合成层在菜单与 sidebar-header 重叠处抢走物理鼠标事件。 */
+@media (min-width: 761px) {
+  .app-shell.workspace-menu-open .sidebar,
+  .app-shell.workspace-menu-open .activity-rail {
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 761px) {
+  .app-shell.workspace-menu-open .sidebar::before {
+    -webkit-app-region: no-drag;
+    pointer-events: none;
+  }
+}
+
+/* ===== 小记：复用笔记空间的“抠出编辑区”壳层（共用作用域）=====
+ * 小记与笔记共用同一窗口骨架：顶栏/活动轨/底栏直接透出壳层材质，
+ * 中间内容单独开一块白色工作面，并在顶部留下 4px 灰缝和圆角。
+ * 原先在 `@media (min-width: 761px)` 里 ⇒ 窄窗的小记页会掉回灰底、丢失顶部留白与圆角、
+ * 底部还多出 4px 灰缝（实测 761/760 两侧白卡与 padding 全不一致）。 */
+.app-shell.quick-notes-active .activity-rail {
+  background: transparent;
+  /* P5：原 `border: 0` 已删 —— 小记页与知识库页保持一致（保留 1px 右描边）。 */
+}
+
+.app-shell.quick-notes-active .workspace {
+  /* 小记页没有状态栏内容：不再保留空的 28px 状态行（用户 260915）。
+     底部 4px 灰缝 260917 已在基础 .workspace 统一去掉，这里不再重复覆盖 margin。 */
+  grid-template-rows: minmax(0, 1fr);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.app-shell.quick-notes-active .quick-notes-pane {
+  min-height: 0;
+  padding-top: 28px;
+  background: var(--lake-bg-panel);
+  border-radius: var(--lake-radius-md) var(--lake-radius-md) 0 0;
+  background-attachment: initial;
+}
+
+.app-shell.quick-notes-active .statusbar {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* ── P7-c 归并：原 src/styles/shell.css 的内容并入此处。
+ * 经**属性级**比对：本文件（原在 styles/shell.css，legacy 层内位于其后的位置）
+ * 与所有「中间文件」的 (选择器,属性) 交集为 **0** ⇒ 前移后层叠结果不变；同名文件对 4 → 0。 ── */
+/* Product shell aliases. Lake's native editor toolbar remains untouched. */
+:root {
+  color: var(--lake-text-1);
+  background: var(--lake-bg-window);
+}
+
+.app-shell {
+  color: var(--lake-text-1);
+  background: var(--lake-bg-window);
+  /* 保留大纲列宽的 grid 过渡（250ms）：随当前文档有无大纲平滑收起/展开，避免正文区瞬间跳变 */
+  transition: grid-template-columns var(--lake-motion-panel) var(--lake-ease-standard);
+}
+
+.sidebar,
+.document-pane,
+.quick-notes-pane,
+.floating-dialog,
+.settings-panel,
+.search-panel {
+  border-color: var(--lake-border-1);
+}
+
+/* 261112 Q1：.floating-dialog / .settings-panel / .search-panel 的 background 已由 overlay 层压死 ⇒ 只留
+   .sidebar / .document-pane；color 仍由本文件统一给全部五个表面。 */
+.sidebar,
+.document-pane {
+  background: var(--lake-bg-panel);
+}
+.sidebar,
+.document-pane,
+.floating-dialog,
+.settings-panel,
+.search-panel {
+  color: var(--lake-text-1);
+}
+
+.document-pane .lake-editor-mount {
+  background: var(--lake-bg-canvas);
+}
+
+.statusbar,
+.tab-bar {
+  color: var(--lake-text-2);
+}
+
+[data-theme="dark"] .sidebar,
+[data-theme="dark"] .document-pane,
+[data-theme="dark"] .floating-dialog,
+[data-theme="dark"] .settings-panel,
+[data-theme="dark"] .search-panel {
+  border-color: var(--lake-border-1);
+}
+
+/* 专注模式：宽窄共用。原先只在 `@media (min-width: 761px)` 里 ⇒ 窄窗按 ⌘⇧Enter 只加了类名、
+ * 界面毫无变化（实测 590px 下 rail/抽屉/正文全都没动）。栅格列定义已收拢至上方
+ * 「壳层几何」app-shell 栅格多态块 ③（261125 S-07）；下面只留可见性与让位。 */
+.app-shell.focus-mode .activity-rail,
+.app-shell.focus-mode .sidebar,
+.app-shell.focus-mode .outline-sidebar,
+.app-shell.focus-mode .statusbar {
+  opacity: 0;
+  pointer-events: none;
+}
+.app-shell.focus-mode .workspace { grid-column: 3; }
+.app-shell.focus-mode .document-pane { border-radius: 0; }
+
+/* B3 dark selectors use higher specificity; these aliases intentionally win only for the shell surfaces. */
+html[data-theme="dark"] .sidebar.sidebar-docked,
+html[data-theme="dark"] .sidebar.sidebar-floating,
+html[data-theme="dark"] .document-pane,
+html[data-theme="dark"] .floating-dialog,
+html[data-theme="dark"] .settings-panel,
+html[data-theme="dark"] .search-panel {
+  background: var(--lake-bg-panel);
+  border-color: var(--lake-border-1);
+}
+html[data-theme="dark"] .document-pane .lake-editor,
+html[data-theme="dark"] .document-pane .lake-editor-main {
+  background: var(--lake-bg-canvas);
+}
+
+html[data-theme="dark"] .document-pane .ne-engine,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h1,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h2,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h3,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h4,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h5,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h6,
+html[data-theme="dark"] .document-pane .ne-engine > ne-p,
+html[data-theme="dark"] .document-pane .ne-engine > ne-p ne-text,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h1 ne-heading-content,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h2 ne-heading-content,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h3 ne-heading-content,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h4 ne-heading-content,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h5 ne-heading-content,
+html[data-theme="dark"] .document-pane .ne-engine > ne-h6 ne-heading-content {
+  color: var(--lake-text-1);
+}
+
+/* Focus mode keeps the document breadcrumb/menu usable. The collapsed outline
+   rail is visually hidden too; its child hitbox must not steal the top-right
+   menu click while opacity is being animated.（宽窄共用） */
+.app-shell.focus-mode .outline-sidebar,
+.app-shell.focus-mode .outline-sidebar * {
+  pointer-events: none;
+}
+
+
+/* ── 目录栏浮层（共用作用域；260915 窄窗彻底统一）──
+ * 原先是四个 `@media (min-width: 761px)` 块 ⇒ 窄窗悬停左轨会拉出一块没有高度约束、
+ * 被栅格撑到上万像素的面板（实测 box [38,-15838,265,16706]）。宽窄共用同一套几何。
+ * Match the outline's bounded floating dock. The previous full-height fixed
+ * sidebar made the panel appear to grow when it was leaving. */
+.sidebar.sidebar-floating,
+.sidebar.sidebar-collapsed {
+  overflow: hidden;
+  transition: opacity var(--lake-motion-panel) var(--lake-ease-standard), transform var(--lake-motion-panel) var(--lake-ease-standard);
+}
+
+
+
+/* Showing the library preview is immediate; only the collapse is animated.
+   This prevents the pointer from repeatedly crossing a moving panel edge. */
+/* 加 `:not(.focus-mode)` 前缀：专注模式下这套 `!important` 不能把抽屉又"点回来"
+   （窄窗抽屉走的就是 floating 类；实测不加前缀时专注模式里抽屉仍然可见、还能点）。 */
+.app-shell:not(.focus-mode) .sidebar.sidebar-floating {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: none;
+}
+.sidebar.sidebar-collapsed {
+  opacity: 0;
+  transform: translateX(-12px);
+  transition: opacity var(--lake-motion-panel) var(--lake-ease-standard), transform var(--lake-motion-panel) var(--lake-ease-standard);
+}
+
+/* ── 壳层度量令牌（原 layout-contract.css，260916 S1 并入） */
+:root {
+  --lake-rail-width: 38px;
+  /* 浮层（目录/大纲）几何单一来源：顶 = 编辑器工具条下缘（不能盖住工具条），底 = 窗口底。
+     = 顶栏 + pane 拼接缝(4) + 面包屑 + 内核工具条（全部走令牌，260923 起不再写死 112）。
+     旧值 72/72 是"半幅"：底部空出 72px，左侧整边热区的 minimap 尾巴会露在窗口底部（用户 260922 报的"横条"）。 */
+  --lake-floating-panel-top: calc(var(--topbar-height) + 4px + var(--breadcrumb-height) + var(--editor-toolbar-height));
+  --lake-floating-panel-bottom: 0px;
+  --activity-rail-width: var(--lake-rail-width);
+}
+/* （260922 删掉 .app-shell { --outline-collapsed-width }：大纲已不占栅格列，该令牌无引用。） */
+
+/* ── 以下规则自 `src/styles/ui-polish.css` 按职责并入（260916 S2/S3，只搬家不改声明）：页签与紧凑控件的几何/圆角/状态 ── */
+/* Tab close controls must own their layout slot; never overlay title or dirty dot. */
+.tab-item .tab-title { flex: 1 1 auto; min-width: 0; }
+
+.tab-item .tab-dirty-dot {  margin-left: 1px;
+  border-radius: 50%;
+}
+
+.tab-item .tab-close {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+}
+
+.tab-item:hover .tab-close,
+.tab-item .tab-close:focus-visible { opacity: .58; }
+
+.tab-item .tab-close:hover { opacity: 1; }
+
+/* 目录栏头部：只剩一排图标，几何与大纲头部逐项对齐（34px 高 + 1px 分隔线 + 右内缩 4px；
+ * 筛选改为点击图标展开）。两栏头部若高度/分隔线不一致，一排图标看上去就是"两个系统的产品"。 */
+.sidebar-toolbar-title {
+  flex: 0 0 auto;
+  margin-right: 8px;
+  font-size: var(--lake-font-size-tiny);
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--lake-text-2, var(--lake-text-1));
+}
+
+.sidebar-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex: 0 0 34px;
+  min-height: 34px;
+  gap: 1px;
+  padding: 0 6px 0 12px;
+}
+
+/* 操作图标默认隐藏、悬停目录栏才显示（对齐思源）；去掉分隔线，靠留白分层 */
+.sidebar-toolbar-row .list-heading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  height: 100%;
+  opacity: 0;
+
+}
+
+.sidebar:hover .sidebar-toolbar-row .list-heading,
+.sidebar-toolbar-row:focus-within .list-heading { opacity: 1; }
+
+/* 隐藏式筛选行：收起时 0 不占位；展开时 29px（与大纲头部原筛选行同高）。
+ * 261006：高度动画改用 grid-template-rows（0fr → 1fr）——不再动画 height（布局属性）；
+ * 子项由容器 overflow 裁切，展开后的几何与原来完全一致。 */
+.dock-filter-row {
+  display: grid;
+  /* 必须写成 minmax(0, …fr)：裸 0fr 的轨道最小尺寸是 auto，会被 29px 的子项撑住而不塌陷。 */
+  grid-template-rows: minmax(0, 0fr);
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: grid-template-rows var(--lake-motion-fast) var(--lake-ease-standard), opacity var(--lake-motion-fast) var(--lake-ease-standard);
+}
+
+.dock-filter-row.is-open { grid-template-rows: minmax(0, 1fr); opacity: 1; }
+
+.dock-filter-row__inner {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  min-height: 0;
+  padding: 0 9px;
+  color: var(--lake-text-3);
+  border-bottom: 0.5px solid var(--lake-border-1);
+}
+
+.dock-filter-row__inner:focus-within { box-shadow: inset 0 0 0 1px var(--lake-accent); }
+.dock-filter-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--lake-text-1);
+  font-size: var(--lake-font-size-tiny);
+}
+
+.dock-filter-input::placeholder { color: var(--lake-text-3); }
+
+/* 顶栏下拉里的快捷键提示（全文搜索 ⇧⌘F / 专注模式 ⌘⇧Enter）统一成右对齐弱文字 */
+.top-menu > button span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  /* 标签 + 快捷键强制一行：此前「进入专注模式 ⌘⇧Enter」在 170px 宽的下拉里会折成两行 */
+  white-space: nowrap;
+}
+
+.top-menu > button span small {
+  color: var(--lake-text-4);
+  font-size: var(--lake-font-size-micro);
+  white-space: nowrap;
+}
+
+/* 文档右上角「更多」：容纳「锁定当前文档（只读）」+「导出」子菜单箭头，比通用下拉宽一点 */
+.top-menu--more { min-width: 236px; }
+
+/* 该菜单里复用了目录树右键的「导出」二级行（.context-menu-item 默认 12px/36px），
+   与同级按钮的行高/字号对齐，视觉上仍是一条普通菜单项 */
+.top-menu .context-menu-item { min-height: 32px; font-size: var(--lake-font-size-small); }
+
+/* Drag feedback: a soft lifted row plus a clear insertion guide, matching outline motion. */
+.tree-row.dragging {
+  position: relative;
+}
+
+.tree-row.drop-before,
+.tree-row.drop-after {
+  box-shadow: none;
+}
+
+.tree-row.drop-before::before,
+.tree-row.drop-after::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.tree-row.drop-before::before { top: -1px; }
+
+.tree-row.drop-after::after { bottom: -1px; }
+
+.tree-row.drop-inside {
+  color: var(--lake-text-1);
+}
+
+.tree-row.dragging {
+  transform: none;
+}
+
+.tree-row.drop-inside {
+  background: color-mix(in srgb, var(--lake-text-1) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lake-text-1) 8%, transparent);
+  transform: none;
+}
+
+/* The sidebar owns the window drag strip only as a visual region. Its pseudo
+   overlay must never win hit-testing over the first row of controls.
+   （宽窄共用：窄窗抽屉同样是浮层，顶部那条 38px 拖拽带不能抢头部按钮的点击。） */
+.sidebar::before { pointer-events: none; -webkit-app-region: no-drag; }
+
+/* A docked library must settle to its full grid track immediately. Keeping the
+   grid transition active while the panel is already docked can leave Chromium
+   in a zero-width interpolated track, which makes the visible toolbar miss hit
+   testing. Collapse remains animated; re-open is deliberately deterministic. */
+@media (min-width: 761px) {
+  .app-shell.sidebar-docked { transition: none; }
+}
+
+/* Precise sortable motion: the source row is the visible dragged object and
+   moves only on Y; siblings slide by exactly one row with a calm 250ms ease. */
+.tree-row {
+  position: relative;
+  transition: transform var(--lake-motion-panel) var(--lake-ease-standard);
+  will-change: transform;
+}
+
+.tree-row.dragging {
+  z-index: 8;
+  transition: none;
+}
+
+.tree-row.drop-before::before,
+.tree-row.drop-after::after,
+.tree-row.drop-crossing::before,
+.tree-row.drop-crossing::after {
+  right: 0;
+  left: 8px;
+  height: 2px;
+  border-radius: var(--lake-radius-pill);
+  background: var(--lake-accent);
+  box-shadow: 0 0 0 3px var(--lake-accent-tint);
+}
+
+.tree-row.drop-crossing::before,
+.tree-row.drop-crossing::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+}
+
+.tree-row.drop-crossing::before { top: -1px; }
+
+.tree-row.drop-crossing::after { bottom: -1px; }
+
+/* Final drag-state contract:
+   - same-parent reorder => one insertion line only;
+   - parent change => highlight the destination parent as a blue rounded box;
+   - the source row remains the real row, translucent, and vertically movable. */
+/* 源行留在原位只降透明度（跟手的是 [data-drag-ghost] 浮层） */
+.tree-row.dragging {
+  opacity: .38;
+  color: var(--lake-text-1);
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 插入线：贴在目标行的层级缩进上（桌面缩进来自嵌套 .tree-children），
+   父行 bottom 与子行 top 是同一视觉间隙但缩进不同 → 表示落到的层级不同。 */
+.tree-row.drop-line-before::before,
+.tree-row.drop-line-after::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  left: 8px;
+  height: 3px;
+  border-radius: var(--lake-radius-hairline);
+  background: var(--lake-accent);
+  pointer-events: none;
+}
+
+/* 拖拽浮层：克隆源行跟随指针。必须盖过 .tree-row 的 position/transition。 */
+.tree-row.drop-line-before::before { top: -1px; }
+
+.tree-row.drop-line-after::after { bottom: -1px; }
+
+.tree-row.drop-parent {
+  color: var(--lake-text-1);
+  background: color-mix(in srgb, var(--lake-accent) 12%, var(--lake-bg-panel));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lake-accent) 76%, transparent);
+}
+
+/* Old classes are no longer emitted for active drops; keep them inert so
+   legacy cascade rules cannot bring back the two-line crossing treatment. */
+.tree-row.drop-before::before,
+.tree-row.drop-after::after,
+.tree-row.drop-crossing::before,
+.tree-row.drop-crossing::after,
+.tree-row.drop-inside::before,
+.tree-row.drop-inside::after { display: none; }
+
+/* P5（UI 重设计）：原「product shell 表面圆角统一 md」已删 ——
+ * 各控件按自身规格给圆角（活动栏按钮 md / dock 图标钮 xs / 页签与树行由下方 sm 规则决定）。 */
+
+/* 紧凑控件（工具条 / 页签 / 图标按钮 / 树行）统一 sm 圆角：拖拽态必须同值，
+   否则行在拖动时圆角会从 6px 跳成 8px（外部 `.tree-row.dragging` 的 8px 就是被这条压住的）。 */
+/* 261112 Q1：.toolbar__item / .tab-item / .note-row 的圆角已由 chrome 层同值声明压死 ⇒ 只留 icon-button 两条。 */
+.icon-button,
+.list-heading .icon-button {
+  border-radius: var(--lake-radius-sm);
+}
+
+/* ---- 交互动效（B）：顶栏/图标按钮统一按压反馈 ---- */
+.toolbar__item:active:not(:disabled),
+.icon-button:active:not(:disabled),
+.tab-switcher:active:not(:disabled) {
+  transform: scale(.96);
+}
+
+/* 浮层入场已收编到 overlay 层：菜单/气泡一律由 .ln-overlay-surface 的 animation 起播
+ * （261017 A 批，单一来源）。这里不再按表面类另写 lake-pop-in。
+ * 注意 .floating-dialog 仍走自己的 floating-dialog-enter —— 它靠 translate(-50%,-50%) 居中，
+ * 位移类 keyframes 会在入场期吃掉居中偏移（见 app/misc.css）。 */
+
+/* 261112 Q1：`.note-row:active` 的 filter 已由 chrome 层（filter: none）压死 ⇒ 只留 tree-row。 */
+.tree-row:active {
+  filter: brightness(.95);
+}

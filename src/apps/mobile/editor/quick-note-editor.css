@@ -1,0 +1,20 @@
+@import "@dlient/lakex-doc-react/style.css" layer(legacy);
+@import "../../../styles/fonts/font-overrides.css" layer(mfeature);
+@import "./edit-surface-kernel.css" layer(mfeature);
+
+@layer mshell {
+  .mlln-qn-editor {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--lake-bg-panel);
+  }
+  .mlln-qn-editor .quick-note-editor {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px var(--mb-page-pad) 16px;
+  }
+}

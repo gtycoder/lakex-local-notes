@@ -1,0 +1,105 @@
+/* ── 移动端取色 · 浅色（默认档）─────────────────────────────────────────
+ * 取值来源 = 思源 daylight 主题（app/appearance/themes/daylight/theme.css，AGPL-3.0，署名见设置「关于」）——
+ * 用户 261117 定稿：**不要旧的灰蓝柔光风格，恢复思源 App 的观感**；仅换样式取值，布局与行为不变。
+ * 口径：白面为主 + 中性灰分层 + 发丝线分隔 + 蓝主色（#3575f0）；文字档位保留本项目 AA 合同
+ * （text-1/2/3 ≥4.5:1、text-4 为有意 3:1 档），只把色相从中性蓝灰调到思源的中性灰。
+ * 颜色字面量只允许出现在主题文件（AGENTS §3#14）；使用处一律引用令牌。 */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  /* 表面：思源分层 = 白（内容面）/ #f6f6f6（块面）/ #ebedf0（外围通道，= 思源 --b3-body-background）。
+   * 不把外围铺进正文/小记卡 —— 卡与正文保持白色。 */
+  --lake-bg-window: #ebedf0;
+  /* 261120 用户点单：**启动底用白**（原生 splash 同色；Paper Finch 动画期间也铺白，白→白不闪灰）。
+     只服务启动那一层（.mb-launch-overlay），不改窗口其它地方的 --lake-bg-window。 */
+  --lake-bg-launch: #ffffff;
+  --lake-bg-panel: #ffffff;
+  --lake-bg-canvas: #ffffff;
+  --lake-bg-block: #f6f6f6;
+  --lake-bg-raised: #ffffff;
+  --lake-bg-sunken: #f0f0f0;
+  /* 分组底衬 / 极浅灰通道：比 panel 深一档、比 block 浅一档。 */
+  --lake-bg-subtle: #fafafa;
+  --lake-bg-hover: #ededed;
+  --lake-bg-press: #e0e0e0;
+  /* 小记标签实底（261030 有着重点单保留，261117 换思源 tag 色语言 = primary 浅底）：
+   * 文字走 --lake-text-1，计数走 --lake-text-3。 */
+  --lake-quick-tag-bg: #e8f0fe;
+  /* 文字（思源 on-background #222 / on-surface #5f6368 为底，辅助两档按 AA 校准） */
+  --lake-text-1: #222222;
+  --lake-text-2: #5f6368;
+  --lake-text-3: #6b7075;   /* vs 白 5.0:1、vs #f6f6f6 4.6:1 —— AA 辅助文字（261118 静态复检实算） */
+  --lake-text-4: #8a8e93;   /* vs 白 3.3:1、vs #f6f6f6 3.05:1 —— 元信息/占位（有意 3:1 档；261118 复检：#8e9297 对块面 2.90:1 越界，压深一档） */
+  --lake-text-on-accent: #ffffff;
+  /* 边框（思源 --b3-border-color = #e0e0e0；发丝线 0.5px 原则不变） */
+  --lake-border-1: #e0e0e0;
+  --lake-border-2: #eeeeee;
+  --lake-border-strong: #c7c9cc;
+  /* 主色 = 思源蓝 #3575f0（--b3-theme-primary）；实心钮同色相，文字蓝加深过 AA */
+  --lake-accent: #3575f0;
+  --lake-accent-ink: #3575f0;
+  --lake-accent-ink-hover: #2c66e0;
+  --lake-accent-ink-press: #2456c9;
+  --lake-accent-tint: #e8f0fe;
+  --lake-accent-text: #2b5ec7;
+  /* 状态色（思源 error/success/warning 色相，文字档取同色相深档过 AA） */
+  --lake-status-sync: #2a6b80;
+  --lake-status-pending: #945c00;
+  --lake-status-ok: #417f2f;
+  --lake-status-error: #c2362c;
+  --lake-status-sync-soft: #e7f1f3;
+  --lake-status-pending-soft: #fdf0dd;
+  --lake-status-ok-soft: #e9f4e4;
+  --lake-status-error-soft: #fbe9e7;
+  /* 多维表「评分」星：思源 secondary #ff9200 系的可读档；未选中星走 --lake-border-strong。 */
+  --lake-rating-star: #e8a020;
+  /* 选区 / 遮罩 / 滚动条 / 焦点（思源 mask / scroll / 主色光环） */
+  --lake-scrim: rgba(220,220,220,.50);
+  --lake-scrollbar-thumb: rgba(0,0,0,.20);
+  --lake-scrollbar-thumb-hover: #9aa0a6;
+  --lake-focus-halo: rgba(53,117,240,.25);
+  /* 阴影（思源词汇：point/tooltips/dialog 三档，克制） */
+  --lake-shadow-card: 0 1px 2px rgba(0,0,0,.08), 0 2px 6px -2px rgba(0,0,0,.08);
+  --lake-shadow-popover: 0 2px 8px rgba(0,0,0,.12), 0 8px 24px -8px rgba(0,0,0,.14);
+  --lake-shadow-dialog: 0 8px 24px rgba(0,0,0,.20);
+  --lake-shadow-knob: 0 1px 2px rgba(0,0,0,.30);
+
+  /* ── 移动材质（261117 思源化：平涂白 + 发丝线，去掉 v2 柔光纸面的渐变/光晕/玻璃）── */
+  --mb-canvas-1: #ffffff;
+  --mb-canvas-2: #ffffff;
+  --mb-canvas-glow: transparent;
+  --mb-accent: var(--lake-accent);
+  --mb-accent-ink: var(--lake-accent-ink);
+  --mb-accent-soft: color-mix(in srgb, var(--mb-accent) 12%, var(--lake-bg-panel));
+  --mb-glass-bg: #ffffff;
+  --mb-glass-bg-bar: rgba(255,255,255,.96);
+  --mb-glass-border: rgba(0,0,0,.06);
+  --mb-glass-highlight: transparent;
+  --mb-shadow-card: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px -4px rgba(0,0,0,.10);
+  --mb-shadow-float: 0 8px 24px rgba(0,0,0,.16);
+  --mb-shadow-bar: inset 0 -0.5px 0 rgba(0,0,0,.08);
+
+
+  /* ---- 过渡桥接：lakex 编辑器外围（设计 MIGRATION §3 批准的变量映射；选区色刻意不动） ---- */
+  --lakex-editor-background: var(--lake-bg-canvas);
+  --lakex-editor-background-primary: var(--lake-bg-block);
+  --lakex-editor-background-secondary: var(--lake-bg-block);
+  --lakex-editor-border-primary: var(--lake-border-1);
+  --lakex-editor-border-light: var(--lake-border-2);
+  --lakex-editor-text-body: var(--lake-text-1);
+  --lakex-editor-text-caption: var(--lake-text-3);
+  --lakex-editor-cursor: var(--lake-accent);
+  /* 阴影色 / 中性叠层 / 半透明遮罩（P7-d）：需要**保留方向**的阴影与叠层在这里取色。 */
+  --lake-shadow-color-1: rgba(0, 0, 0, .05);
+  --lake-shadow-color-2: rgba(0, 0, 0, .06);
+  --lake-shadow-color-3: rgba(0, 0, 0, .08);
+  --lake-shadow-color-4: rgba(0, 0, 0, .16);
+  --lake-shadow-color-6: rgba(0, 0, 0, .14);
+  --lake-shadow-color-7: rgba(0, 0, 0, .16);
+  --lake-neutral-veil-1: rgba(0, 0, 0, .12);
+  --lake-neutral-veil-2: rgba(0, 0, 0, .06);
+  --lake-neutral-veil-3: rgba(0, 0, 0, .14);
+  --lake-veil-soft: rgba(255, 255, 255, .48);
+  --lake-veil-open: rgba(255, 255, 255, .86);
+  --lake-hairline-soft: rgba(0, 0, 0, .07);
+}

@@ -1,0 +1,145 @@
+/* 基础层 · 历史 / 回收站面板（.history-* / .trash-*）
+   260916 第二档 S3：自 src/styles.css 按职责拆出（脚本：scripts/css-audit/split-app-layer.mjs，可重跑）。
+   本层由 src/styles.css 的 @import 编排，整体仍在 b3 之前 —— 层间先后不得改变（见 docs/scripts/css-audit/README.md §6）。 */
+
+.trash-panel { display: flex; flex-direction: column; background: var(--lake-bg-block); border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-md); overflow: hidden; }
+
+
+.trash-panel-hint { margin: 0; padding: 10px 16px; font-size: var(--lake-font-size-tiny); color: var(--lake-text-4); border-bottom: 0.5px solid var(--lake-border-2); background: color-mix(in srgb, var(--lake-bg-block) 96%, transparent); }
+
+.trash-error { margin: 10px 16px 0; padding: 8px 10px; border-radius: var(--lake-radius-sm); font-size: var(--lake-font-size-tiny); color: var(--lake-status-error); background: color-mix(in srgb, var(--lake-status-error) 8%, transparent); }
+
+.trash-panel-notice { margin: 0; padding: 8px 16px; font-size: var(--lake-font-size-tiny); line-height: 1.5; color: var(--lake-status-pending); background: var(--lake-status-pending-soft); border-bottom: 0.5px solid var(--lake-border-1); }
+
+.trash-caret-open { transform: rotate(90deg); }
+
+.trash-preview { display: flex; flex-direction: column; }
+
+.trash-preview-viewer { flex: 1 1 auto; min-height: 0; overflow: auto; }
+
+/* 浮层列布局的固定区：页签/提示/错误条不得被 flex 压缩。
+ * 曾经 .trash-panel-hint/.history-hint 是 flex:0 1 auto，条目一多就被压扁，
+ * 溢出文字被后面的列表列（后绘制）盖住 → 顶部文字错位。 */
+.trash-panel > header,
+.trash-panel > .trash-panel-tabs,
+.trash-panel > .trash-panel-hint,
+.trash-panel > .trash-panel-notice,
+.trash-panel > .trash-error,
+.trash-panel > .history-panel-toolbar,
+.history-panel > header,
+.history-panel > .history-panel-tabs,
+.history-panel > .history-hint,
+.history-panel > .history-error,
+.history-panel > .history-panel-toolbar {
+  flex: 0 0 auto;
+}
+
+.history-panel { display: flex; flex-direction: column; background: var(--lake-bg-block); border: 0.5px solid var(--lake-border-2); border-radius: var(--lake-radius-md); overflow: hidden; }
+
+/* 260930 大统一：回收站 / 历史面板头是同一套几何，合并成一条。 */
+.trash-panel header,
+.history-panel header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; }
+
+.history-hint { margin: 0; padding: 8px 16px 10px; font-size: var(--lake-font-size-tiny); color: var(--lake-text-4); border-bottom: 0.5px solid var(--lake-border-2); background: color-mix(in srgb, var(--lake-bg-block) 96%, transparent); }
+
+.history-error { margin: 10px 16px 0; padding: 8px 10px; border-radius: var(--lake-radius-md); font-size: var(--lake-font-size-tiny); color: var(--lake-status-error); background: var(--lake-status-error-soft); }
+
+.history-list { flex: 1 1 auto; overflow-y: auto; padding: 8px; min-height: 120px; }
+/* 261125 M-02：回收站/历史行对 .ln-list-item 的上下文几何（紧缝 4px / 整行可点 / 文本 96px 保底）
+ * 已收编进 compat.css「ln-* 上下文变体」块（原语家族版式单一来源，primitives.test 钉）。 */
+/* P3-6（261113）：回收站窄行里「N 天后清除」被挤成省略号 —— 用容器查询按行的真实宽度隐藏它。
+ * 为什么不是 @media：回收站面板宽度由侧栏拖宽 / 浮层面板决定，与视口宽度无关（窗口很宽、面板可能很窄）。
+ * 为什么不只是「窄」：261113 第 4 轮真实截图显示，行宽 303.5（默认侧栏）时倒计时已被截成「90…」，
+ * 等于没有信息量、却还占着标题与告警徽标的空间 ⇒ 判据 = 「窄 + 还有别的徽标在抢位」。
+ * 340 的来历：303.5 是实测「两徽标并存已被截断」的行宽；340 覆盖它，而宽浮层面板（≥400）不触发。
+ * `:has(.badge:not(.trash-row-days))` = 除倒计时外还有别的徽标（云端已删除 / 日记 / 正文已删）；
+ * 只有倒计时一个徽标时即使窄也保留（那时它不挤谁）。旧浏览器忽略 @container/:has ⇒ 退化成现有的
+ * 「收缩 + 省略 + title 兜底」，不会坏。 */
+.trash-tree-node { container-type: inline-size; }
+@container (max-width: 340px) {
+  .trash-tree-node:has(.badge:not(.trash-row-days)) .trash-row-days { display: none; }
+}
+/* task-89 真根因（活实例 9237 实测 rowW=287.5 / textW=0）：badge（flex:none）与动作钮都不可收缩，
+ * 两个徽标（云端已删除 + N 天后清除）把 flex:1 1 auto 的文本挤成 0 宽 ⇒ 视觉上没标题。
+ * ① 文本保底宽度 → 261125 M-02 随上下文变体收编进 compat.css（.trash-tree-node .ln-list-item__text）。
+ * ② 徽标在窄行下让位给标题：允许收缩并省略，不改造行几何（徽标本身仍是行内 flex 项）。 */
+.trash-tree-node .ln-list-item .badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ③ 文本区 = 独立原生按键（261112 task-105：行改 role=group，不再用 role=button 包住子按钮）。
+   只做按钮复位；排版继续沿用 .ln-list-item__text / .ln-row2__main。 */
+.trash-tree-node button.trash-row-text {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* 261114 用户点单：回收站行的「恢复 / 彻底删除」改为**浮在行右侧的覆盖层**，不参与 flex 布局
+   （原来两个 22px 按钮 + 间距常驻占宽，标题/时间被挤到没地方）。行本身已 position: relative（compat 基础类），
+   这里只负责浮层几何与显隐：默认隐藏，hover / 选中（.is-selected）/ 键盘 focus-within 时显形。
+   `trash-row` 是回收站行的本地类：本文件不引用 kit 原语类（原语变体门禁 primitives.test.ts 要求只通过本地类叠加），
+   `ln-list-item--hide-action` 已从回收站行移除（显隐由容器 display 控制，不再靠 action opacity）。
+   浮层底垫一层面板底色，避免盖住右侧徽标时两段文字叠在一起；底色随行状态走同一套令牌。 */
+.trash-row-actions {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  z-index: 1;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--lake-radius-sm);
+  background: var(--lake-bg-block);
+  transform: translateY(-50%);
+}
+.trash-row:hover > .trash-row-actions,
+.trash-row.is-selected > .trash-row-actions,
+.trash-row:focus-within > .trash-row-actions { display: flex; }
+.trash-row:hover > .trash-row-actions { background: var(--lake-bg-hover); }
+.trash-row.is-selected > .trash-row-actions { background: var(--lake-accent-tint); }
+/* hover/选中时右侧倒计时徽标让位：否则浮层会把它盖成半截字（其它徽标本来就在更左侧）。 */
+.trash-row:hover .trash-row-days,
+.trash-row.is-selected .trash-row-days { visibility: hidden; }
+
+.history-preview-text { width: 100%; margin: 0; font-size: var(--lake-font-size-small); line-height: 1.7; color: var(--lake-text-1); white-space: pre-wrap; word-break: break-word; font-family: inherit; }
+
+/* 历史弹窗 v2：放大 + 左目录右预览 */
+.history-panel { height: min(640px, 84vh); }
+
+.history-split { display: flex; flex: 1 1 auto; min-height: 0; }
+
+/* 左栏宽度由 SplitPane 的 --split-left 驱动（拖过之后是像素值）；没拖过 = 320px 默认。
+ * 分隔条是零宽 flex 项 + 伪元素命中带：不占布局宽度 ⇒ 未拖动时几何与老实现逐像素一致。 */
+.history-list-left { flex: 0 0 var(--split-left, 320px); border-right: 0.5px solid var(--lake-border-2); }
+.history-split-handle { position: relative; flex: 0 0 0; width: 0; }
+.history-split.is-resizing { user-select: none; }
+
+.history-preview-inline { flex: 1 1 auto; min-width: 0; overflow: auto; padding: 12px 16px; }
+
+.history-preview-inline-title { font-size: var(--lake-font-size-tiny); color: var(--lake-text-2); margin-bottom: 8px; }
+
+.history-preview-viewer { flex: 1 1 auto; min-height: 0; overflow: auto; }
+
+/* 设置表单：思源式两列表单行（label 左、input 右，等宽对齐） */
+/* 历史弹窗可拉伸 + 更高。
+ * ⚠️ **不要**给 .history-panel（或 .trash-panel/.settings-panel）写 `position`：
+ * 这三个浮窗用 `useFloatingDialog` 拖动/缩放，那套逻辑按「视口绝对坐标」读写 —— 读
+ * `getBoundingClientRect()`、写 `style.left/top`，成立的前提是 `.floating-dialog` 的
+ * `position: fixed`（见 src/styles/app/settings.css 与 src/styles/overlay.css 的 .ln-scrim）。
+ * 260926 曾在这里写 `position: relative`（同层后声明胜出，把 fixed 顶掉）⇒ left/top 从
+ * 「视口绝对」变成「相对居中位置的偏移」⇒ 每拖一次/点一次都把居中量再叠一遍，弹窗一路往右下
+ * 跑出屏幕（用户报「历史版本弹窗无法看、点一下更靠右下、最后完全不可见」）。
+ * 护栏见 src/styles/uiPrimitives.test.ts 的「浮动弹窗坐标系」。 */
+.history-panel,
+.trash-panel { min-height: 0; }
+
+.history-panel header,
+.trash-panel header { cursor: move; user-select: none; touch-action: none; }
